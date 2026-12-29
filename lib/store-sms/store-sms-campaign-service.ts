@@ -365,6 +365,7 @@ export async function dispatchStoreSmsCampaign(
     const result = await sendStoreSms({
       to: recipient.normalized_phone,
       message: body,
+      title: campaign.title,
       campaignId,
       recipientId: recipient.id,
     })
