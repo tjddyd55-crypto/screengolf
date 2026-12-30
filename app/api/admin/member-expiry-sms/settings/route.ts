@@ -10,6 +10,8 @@ import { listPlanTypes } from "@/lib/db/store-plan-types"
 import {
   parseGraceMinutes,
   parseOptionalPrice,
+  assertRuleTimeInsideWindow,
+  parseSendWindow,
 } from "@/lib/member-expiry-sms/validation"
 import { getStoreSmsModeLabel } from "@/lib/store-sms/store-sms-env"
 
@@ -46,6 +48,10 @@ export async function PUT(request: Request) {
       store_name?: string
       store_phone?: string
       catch_up_grace_minutes?: number
+      send_window_start_hour?: number
+      send_window_start_minute?: number
+      send_window_end_hour?: number
+      send_window_end_minute?: number
       sms_unit_price?: number | null
       lms_unit_price?: number | null
       plans?: Array<{
@@ -53,6 +59,32 @@ export async function PUT(request: Request) {
         extension_amount: number | null
         message_template: string | null
       }>
+    }
+
+    const currentSettings = getMemberExpirySmsSettings()
+    const windowChanged =
+      body.send_window_start_hour !== undefined ||
+      body.send_window_start_minute !== undefined ||
+      body.send_window_end_hour !== undefined ||
+      body.send_window_end_minute !== undefined
+    const nextWindow = windowChanged
+      ? parseSendWindow({
+          startHour:
+            body.send_window_start_hour ?? currentSettings.send_window_start_hour,
+          startMinute:
+            body.send_window_start_minute ??
+            currentSettings.send_window_start_minute,
+          endHour: body.send_window_end_hour ?? currentSettings.send_window_end_hour,
+          endMinute:
+            body.send_window_end_minute ?? currentSettings.send_window_end_minute,
+        })
+      : null
+
+    if (nextWindow) {
+      for (const rule of listMemberExpirySmsRules()) {
+        if (!rule.enabled) continue
+        assertRuleTimeInsideWindow(rule.send_hour, rule.send_minute, nextWindow)
+      }
     }
 
     const settings = updateMemberExpirySmsSettings({
@@ -66,6 +98,7 @@ export async function PUT(request: Request) {
         body.catch_up_grace_minutes === undefined
           ? undefined
           : parseGraceMinutes(body.catch_up_grace_minutes),
+      ...(nextWindow ?? {}),
       sms_unit_price:
         body.sms_unit_price === undefined
           ? undefined

@@ -19,6 +19,10 @@ type Settings = {
   store_name: string
   store_phone: string
   catch_up_grace_minutes: number
+  send_window_start_hour: number
+  send_window_start_minute: number
+  send_window_end_hour: number
+  send_window_end_minute: number
   sms_unit_price: number | null
   lms_unit_price: number | null
 }
@@ -69,6 +73,39 @@ const EMPTY_RULE: Omit<Rule, "id"> = {
   target_all_plans: true,
   plan_type_ids: [],
   message_template: DEFAULT_MESSAGE_TEMPLATE,
+}
+
+function toTimeValue(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
+}
+
+function fromTimeValue(value: string): { hour: number; minute: number } {
+  const [hour, minute] = value.split(":").map(Number)
+  return { hour, minute }
+}
+
+function isOutsideSendWindow(
+  settings: Settings,
+  hour: number,
+  minute: number,
+): boolean {
+  const sendAt = hour * 60 + minute
+  const start =
+    settings.send_window_start_hour * 60 + settings.send_window_start_minute
+  const end = settings.send_window_end_hour * 60 + settings.send_window_end_minute
+  return sendAt < start || sendAt > end
+}
+
+function isNowOutsideSendWindow(settings: Settings): boolean {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Seoul",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date())
+  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0")
+  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0")
+  return isOutsideSendWindow(settings, hour, minute)
 }
 
 export default function MemberExpirySmsSettingsPage() {
@@ -310,9 +347,19 @@ export default function MemberExpirySmsSettingsPage() {
             자동 발송 {settings.enabled ? "ON" : "OFF"}
           </label>
           <p className={styles.formHint}>
-            같은 날 따라잡기: 예를 들어 10:00 규칙인데 13:00에 ON으로 바꾸면, 오늘
-            대상은 다음 스케줄러 주기(약 1분)에 한 번만 발송됩니다. 전날 이전
-            대상은 보내지 않습니다. 따라잡기 분이 0이면 당일 종료까지 허용합니다.
+            같은 날 따라잡기: 예를 들어 10:00 규칙인데 13:00에 ON으로 바꾸면, 허용
+            시간 안에서는 오늘 대상이 다음 스케줄러 주기(약 1분)에 한 번만
+            발송됩니다. 허용 시간이 끝난 뒤(예: 21:00)에 ON으로 바꾸면 그날은
+            보내지 않습니다.
+          </p>
+          <p className={styles.formHint}>
+            자동문자 발송 허용 시간 기본값은 09:00–20:00(한국시간)입니다. 이
+            시간 밖에서는 자동 발송하지 않습니다. 당일 허용 시간 안에 보내지
+            못한 대상은 다음 날 허용 시작 시각에 한 번만 이월합니다. 이월은
+            최대 1일이며, 발송 직전에 회원 상태·만기일·규칙·문구를 다시
+            확인합니다. 만기 전 규칙인데 이미 만기가 지났거나, 당일 규칙인데
+            당일이 아니거나, 규칙에 묶인 고정 일수 문구가 더 이상 맞지 않으면
+            제외/이월 불가로 기록하고 보내지 않습니다.
           </p>
         </div>
         <div className={styles.expirySmsGrid}>
@@ -370,7 +417,51 @@ export default function MemberExpirySmsSettingsPage() {
             />
           </div>
           <div className={styles.formGroup}>
-            <label className={styles.formLabel}>같은 날 따라잡기(분, 0=당일 종료까지)</label>
+            <label className={styles.formLabel} htmlFor="expiry-sms-window-start">
+              자동문자 발송 허용 시간 시작
+            </label>
+            <input
+              id="expiry-sms-window-start"
+              className={styles.formInput}
+              type="time"
+              value={toTimeValue(
+                settings.send_window_start_hour,
+                settings.send_window_start_minute,
+              )}
+              onChange={(e) => {
+                const next = fromTimeValue(e.target.value)
+                setSettings({
+                  ...settings,
+                  send_window_start_hour: next.hour,
+                  send_window_start_minute: next.minute,
+                })
+              }}
+            />
+          </div>
+          <div className={styles.formGroup}>
+            <label className={styles.formLabel} htmlFor="expiry-sms-window-end">
+              자동문자 발송 허용 시간 종료
+            </label>
+            <input
+              id="expiry-sms-window-end"
+              className={styles.formInput}
+              type="time"
+              value={toTimeValue(
+                settings.send_window_end_hour,
+                settings.send_window_end_minute,
+              )}
+              onChange={(e) => {
+                const next = fromTimeValue(e.target.value)
+                setSettings({
+                  ...settings,
+                  send_window_end_hour: next.hour,
+                  send_window_end_minute: next.minute,
+                })
+              }}
+            />
+          </div>
+          <div className={styles.formGroup}>
+            <label className={styles.formLabel}>같은 날 따라잡기(분, 0=허용 시간 종료까지)</label>
             <input
               className={styles.formInput}
               type="number"
@@ -537,6 +628,16 @@ export default function MemberExpirySmsSettingsPage() {
             />
           </div>
         </div>
+        {isOutsideSendWindow(
+          settings,
+          draftRule.send_hour,
+          draftRule.send_minute,
+        ) ? (
+          <p className={styles.formHint}>
+            이 규칙의 발송 시간은 자동문자 발송 허용 시간 밖입니다. 허용 시간
+            안으로 바꾼 뒤에만 저장할 수 있습니다.
+          </p>
+        ) : null}
         <label className={styles.radioLabel}>
           <input
             type="checkbox"
@@ -692,6 +793,13 @@ export default function MemberExpirySmsSettingsPage() {
               {testPhone} 번호로만 테스트 문자를 보냅니다. 실제 회원에게는 발송되지
               않습니다.
             </p>
+            {isNowOutsideSendWindow(settings) ? (
+              <p>
+                지금은 자동문자 발송 허용 시간 밖입니다. 테스트 발송은 관리자
+                확인 후 수동으로만 진행되며, 자동 발송은 허용 시간 안에만
+                동작합니다.
+              </p>
+            ) : null}
             <div className={styles.buttonRow}>
               <button
                 type="button"

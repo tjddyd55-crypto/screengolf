@@ -50,6 +50,52 @@ export function parseGraceMinutes(value: unknown): number {
   return minutes
 }
 
+export function parseSendWindow(input: {
+  startHour: unknown
+  startMinute: unknown
+  endHour: unknown
+  endMinute: unknown
+}): {
+  send_window_start_hour: number
+  send_window_start_minute: number
+  send_window_end_hour: number
+  send_window_end_minute: number
+} {
+  const window = {
+    send_window_start_hour: parseHour(input.startHour),
+    send_window_start_minute: parseMinute(input.startMinute),
+    send_window_end_hour: parseHour(input.endHour),
+    send_window_end_minute: parseMinute(input.endMinute),
+  }
+  const start =
+    window.send_window_start_hour * 60 + window.send_window_start_minute
+  const end = window.send_window_end_hour * 60 + window.send_window_end_minute
+  if (start >= end) {
+    throw new Error("자동문자 발송 허용 시간의 시작은 종료보다 빨라야 합니다.")
+  }
+  return window
+}
+
+export function assertRuleTimeInsideWindow(
+  sendHour: number,
+  sendMinute: number,
+  window: {
+    send_window_start_hour: number
+    send_window_start_minute: number
+    send_window_end_hour: number
+    send_window_end_minute: number
+  },
+): void {
+  const sendAt = sendHour * 60 + sendMinute
+  const start = window.send_window_start_hour * 60 + window.send_window_start_minute
+  const end = window.send_window_end_hour * 60 + window.send_window_end_minute
+  if (sendAt < start || sendAt > end) {
+    throw new Error(
+      "규칙 발송 시간은 자동문자 발송 허용 시간 안에 있어야 합니다.",
+    )
+  }
+}
+
 export function parseOptionalPrice(value: unknown): number | null {
   if (value == null || value === "") return null
   const price = Number(value)

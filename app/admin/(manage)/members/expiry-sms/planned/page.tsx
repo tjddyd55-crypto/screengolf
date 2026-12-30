@@ -83,9 +83,11 @@ export default function MemberExpirySmsUpcomingPage() {
       </Link>
       <h2 className={styles.pageTitle}>발송 예정</h2>
       <p className={styles.formHint}>
-        자동 발송이 켜져 있고 규칙 시각이 지났다면, 오늘 대상은 다음 스케줄러
-        주기(약 1분)에 한 번만 발송됩니다. 예를 들어 10:00 규칙을 13:00에 켜도
-        오늘 대상만 따라잡고, 어제 이전 대상은 보내지 않습니다.
+        자동 발송은 허용 시간(기본 09:00–20:00 KST) 안에서만 동작합니다. 규칙
+        시각이 지났고 아직 허용 시간 안이면, 오늘 대상은 다음 스케줄러 주기(약
+        1분)에 한 번만 발송됩니다. 허용 시간이 끝난 뒤 켜거나 서버가 멈춰 당일
+        발송을 못 한 대상은 다음 날 허용 시작 시각에 한 번만 이월합니다. 이월
+        시 문구가 더 이상 맞지 않으면 보내지 않고 제외/이월 불가로 남깁니다.
       </p>
       <div className={styles.buttonRow} style={{ marginBottom: 16 }}>
         <button

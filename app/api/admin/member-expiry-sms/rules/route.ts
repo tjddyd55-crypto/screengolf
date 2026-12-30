@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server"
 import {
   createMemberExpirySmsRule,
+  getMemberExpirySmsSettings,
   listMemberExpirySmsRules,
 } from "@/lib/db/member-expiry-sms"
 import { DEFAULT_MESSAGE_TEMPLATE } from "@/lib/member-expiry-sms/constants"
 import {
+  assertRuleTimeInsideWindow,
   assertTemplateTokens,
   parseHour,
   parseMinute,
@@ -46,14 +48,17 @@ export async function POST(request: Request) {
     const offsetKind = parseOffsetKind(body.offset_kind ?? "before")
     const template = (body.message_template ?? DEFAULT_MESSAGE_TEMPLATE).trim()
     assertTemplateTokens(template)
+    const sendHour = parseHour(body.send_hour ?? 10)
+    const sendMinute = parseMinute(body.send_minute ?? 0)
+    assertRuleTimeInsideWindow(sendHour, sendMinute, getMemberExpirySmsSettings())
 
     const rule = createMemberExpirySmsRule({
       name,
       enabled: body.enabled ?? true,
       offset_kind: offsetKind,
       offset_days: parseOffsetDays(offsetKind, body.offset_days ?? 3),
-      send_hour: parseHour(body.send_hour ?? 10),
-      send_minute: parseMinute(body.send_minute ?? 0),
+      send_hour: sendHour,
+      send_minute: sendMinute,
       target_all_plans: body.target_all_plans ?? true,
       plan_type_ids: body.plan_type_ids ?? [],
       message_template: template,

@@ -124,6 +124,8 @@ describe("member expiry sms", () => {
     expect(rules[0]?.offset_days).toBe(3)
     expect(rules[0]?.send_hour).toBe(10)
     expect(rules[0]?.offset_kind).toBe("before")
+    expect(settings.send_window_start_hour).toBe(9)
+    expect(settings.send_window_end_hour).toBe(20)
   })
 
   it("selects members 3 days before expiry at 10:00 KST", async () => {
@@ -564,5 +566,169 @@ describe("member expiry sms", () => {
     })
     expect(long.ok).toBe(true)
     if (long.ok) expect(long.messageType).toBe("LMS")
+  })
+
+  it("blocks automatic send outside the quiet-hours window", async () => {
+    const app = await loadApp()
+    fillRequiredSettings(app)
+    createTestMember(app, { name: "야간차단", expiresAt: "2027-01-02" })
+    app.setExpirySmsSenderForTests(async () => {
+      throw new Error("should not send")
+    })
+    const result = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-30T12:00:00.000Z"),
+    )
+    expect(result.sent).toBe(0)
+  })
+
+  it("does not send immediately when turned ON at 21:00 KST", async () => {
+    const app = await loadApp()
+    fillRequiredSettings(app, false)
+    createTestMember(app, { name: "늦은켜기", expiresAt: "2027-01-02" })
+    app.updateMemberExpirySmsSettings({ enabled: true })
+    app.setExpirySmsSenderForTests(async () => {
+      throw new Error("should not send")
+    })
+    const result = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-30T12:00:00.000Z"),
+    )
+    expect(result.sent).toBe(0)
+  })
+
+  it("carries over to the next window start with recomputed remaining days", async () => {
+    const app = await loadApp()
+    fillRequiredSettings(app, false)
+    createTestMember(app, { name: "이월회원", expiresAt: "2027-01-02" })
+    const bodies: string[] = []
+    app.setExpirySmsSenderForTests(async (input) => {
+      bodies.push(input.message)
+      return {
+        success: true,
+        provider: "aligo",
+        dryRun: true,
+        messageId: "mock",
+        errorCode: null,
+        errorMessage: null,
+        requestSummary: {},
+        responseSummary: {},
+      }
+    })
+    await app.dispatchDueMemberExpirySms(kstDate("2026-12-30T12:00:00.000Z"))
+    app.updateMemberExpirySmsSettings({ enabled: true })
+    const carried = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-31T00:00:00.000Z"),
+    )
+    expect(carried.sent).toBe(1)
+    expect(bodies[0]).toContain("2일 후")
+    expect(bodies[0]).not.toContain("3일 후")
+  })
+
+  it("skips carry-over when expiry changed, inactive, opted out, or wording is stale", async () => {
+    const app = await loadApp()
+    fillRequiredSettings(app, false)
+    const changed = createTestMember(app, {
+      name: "만기변경",
+      phone: "01011110001",
+      expiresAt: "2027-01-02",
+    })
+    const inactive = createTestMember(app, {
+      name: "비활성이월",
+      phone: "01011110002",
+      expiresAt: "2027-01-02",
+    })
+    const opted = createTestMember(app, {
+      name: "수신제외이월",
+      phone: "01011110003",
+      expiresAt: "2027-01-02",
+    })
+    app.setExpirySmsSenderForTests(async () => {
+      throw new Error("should not send")
+    })
+    await app.dispatchDueMemberExpirySms(kstDate("2026-12-30T12:00:00.000Z"))
+    app.updateMember(changed.id, { expires_at: "2027-02-01" })
+    app.updateMember(inactive.id, { is_active: false })
+    app.updateMember(opted.id, { expiry_sms_opt_out: true })
+    app.updateMemberExpirySmsSettings({ enabled: true })
+    const skipped = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-31T00:00:00.000Z"),
+    )
+    expect(skipped.sent).toBe(0)
+
+    const rule = app.listMemberExpirySmsRules()[0]!
+    app.updateMemberExpirySmsRule(rule.id, {
+      message_template: "{이름} 3일 후 만료 {만기일} {연장금액} {은행명} {계좌번호} {예금주}",
+    })
+    createTestMember(app, {
+      name: "고정문구",
+      phone: "01011110004",
+      expiresAt: "2027-01-02",
+    })
+    const stale = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-31T00:05:00.000Z"),
+    )
+    expect(stale.sent).toBe(0)
+    expect(
+      app
+        .listMemberExpirySmsLogs({ status: "excluded" })
+        .some((row) => row.exclusion_reason === "carry_over_blocked"),
+    ).toBe(true)
+  })
+
+  it("does not send twice across carry-over", async () => {
+    const app = await loadApp()
+    fillRequiredSettings(app, false)
+    createTestMember(app, { name: "이월중복", expiresAt: "2027-01-02" })
+    let calls = 0
+    app.setExpirySmsSenderForTests(async () => {
+      calls += 1
+      return {
+        success: true,
+        provider: "aligo",
+        dryRun: true,
+        messageId: "mock",
+        errorCode: null,
+        errorMessage: null,
+        requestSummary: {},
+        responseSummary: {},
+      }
+    })
+    app.updateMemberExpirySmsSettings({ enabled: true })
+    await app.dispatchDueMemberExpirySms(kstDate("2026-12-31T00:00:00.000Z"))
+    await app.dispatchDueMemberExpirySms(kstDate("2026-12-31T01:00:00.000Z"))
+    expect(calls).toBe(1)
+  })
+
+  it("applies a changed send window immediately", async () => {
+    const app = await loadApp()
+    fillRequiredSettings(app)
+    createTestMember(app, { name: "창변경", expiresAt: "2027-01-02" })
+    app.updateMemberExpirySmsSettings({
+      send_window_start_hour: 9,
+      send_window_start_minute: 0,
+      send_window_end_hour: 11,
+      send_window_end_minute: 0,
+    })
+    app.setExpirySmsSenderForTests(async () => ({
+      success: true,
+      provider: "aligo",
+      dryRun: true,
+      messageId: "mock",
+      errorCode: null,
+      errorMessage: null,
+      requestSummary: {},
+      responseSummary: {},
+    }))
+    const blocked = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-30T03:00:00.000Z"),
+    )
+    expect(blocked.sent).toBe(0)
+    app.updateMemberExpirySmsSettings({
+      send_window_end_hour: 20,
+      send_window_end_minute: 0,
+    })
+    const allowed = await app.dispatchDueMemberExpirySms(
+      kstDate("2026-12-30T03:00:00.000Z"),
+    )
+    expect(allowed.sent).toBe(1)
   })
 })

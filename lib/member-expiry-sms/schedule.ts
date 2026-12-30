@@ -51,6 +51,36 @@ export function isWithinSendWindow(input: {
   return kst.minutesOfDay <= sendAt + input.catchUpGraceMinutes
 }
 
+export type DispatchKind = "same_day" | "carry_over"
+
+export function resolveDispatchKind(input: {
+  now?: Date
+  sendDate: string
+  sendHour: number
+  sendMinute: number
+  catchUpGraceMinutes: number
+  withinQuietHours: boolean
+}): DispatchKind | null {
+  if (!input.withinQuietHours) return null
+  if (
+    isWithinSendWindow({
+      now: input.now,
+      sendDate: input.sendDate,
+      sendHour: input.sendHour,
+      sendMinute: input.sendMinute,
+      catchUpGraceMinutes: input.catchUpGraceMinutes,
+    })
+  ) {
+    return "same_day"
+  }
+
+  const today = getKstDateTime(input.now).date
+  if (today === addDaysToIsoDate(input.sendDate, 1)) {
+    return "carry_over"
+  }
+  return null
+}
+
 export function describeWindowState(input: {
   now?: Date
   sendDate: string

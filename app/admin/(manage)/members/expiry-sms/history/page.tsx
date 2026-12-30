@@ -129,7 +129,12 @@ export default function MemberExpirySmsHistoryPage() {
               <article key={row.id} className={styles.expirySmsHistoryCard}>
                 <div className={styles.expirySmsHistoryTop}>
                   <strong>{row.member_name ?? "-"}</strong>
-                  <span>{STATUS_LABEL[row.status] ?? row.status}</span>
+                  <span>
+                    {row.status === "excluded" &&
+                    row.error_message?.includes("이월")
+                      ? "제외/이월 불가"
+                      : (STATUS_LABEL[row.status] ?? row.status)}
+                  </span>
                 </div>
                 <p>
                   {row.created_at} · {row.phone ?? "-"} · {row.plan_name ?? "-"} ·

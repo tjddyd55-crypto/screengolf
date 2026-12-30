@@ -6,8 +6,13 @@ export const DEFAULT_OFFSET_DAYS = 3
 export const DEFAULT_SEND_HOUR = 10
 export const DEFAULT_SEND_MINUTE = 0
 
-/** 0이면 발송일 당일 23:59 KST까지 같은 날 따라잡기만 허용한다. */
+/** 0이면 발송일 당일, 허용 시간 종료까지 같은 날 따라잡기를 허용한다. */
 export const DEFAULT_CATCH_UP_GRACE_MINUTES = 0
+
+export const DEFAULT_SEND_WINDOW_START_HOUR = 9
+export const DEFAULT_SEND_WINDOW_START_MINUTE = 0
+export const DEFAULT_SEND_WINDOW_END_HOUR = 20
+export const DEFAULT_SEND_WINDOW_END_MINUTE = 0
 
 export const DEFAULT_STORE_NAME = "일산 가자 24시 스크린 골프"
 
@@ -81,6 +86,7 @@ export const EXCLUSION_REASONS = [
   "after_expiry_disabled",
   "outside_window",
   "missing_template_value",
+  "carry_over_blocked",
 ] as const
 export type ExclusionReason = (typeof EXCLUSION_REASONS)[number]
 
@@ -99,4 +105,5 @@ export const EXCLUSION_REASON_LABELS: Record<ExclusionReason, string> = {
   after_expiry_disabled: "만기 후 규칙 비활성",
   outside_window: "발송 시각 아님",
   missing_template_value: "필수 치환 값 누락",
+  carry_over_blocked: "제외/이월 불가",
 }

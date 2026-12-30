@@ -7,6 +7,10 @@ import {
   DEFAULT_RULE_NAME,
   DEFAULT_SEND_HOUR,
   DEFAULT_SEND_MINUTE,
+  DEFAULT_SEND_WINDOW_END_HOUR,
+  DEFAULT_SEND_WINDOW_END_MINUTE,
+  DEFAULT_SEND_WINDOW_START_HOUR,
+  DEFAULT_SEND_WINDOW_START_MINUTE,
   DEFAULT_STORE_NAME,
 } from "@/lib/member-expiry-sms/constants"
 
@@ -40,6 +44,10 @@ function createExpirySmsTables(database: Database.Database): void {
       store_name TEXT NOT NULL DEFAULT '',
       store_phone TEXT NOT NULL DEFAULT '',
       catch_up_grace_minutes INTEGER NOT NULL DEFAULT 0,
+      send_window_start_hour INTEGER NOT NULL DEFAULT 9,
+      send_window_start_minute INTEGER NOT NULL DEFAULT 0,
+      send_window_end_hour INTEGER NOT NULL DEFAULT 20,
+      send_window_end_minute INTEGER NOT NULL DEFAULT 0,
       sms_unit_price INTEGER,
       lms_unit_price INTEGER,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -136,18 +144,44 @@ function createExpirySmsTables(database: Database.Database): void {
   `)
 }
 
+function addQuietHoursColumns(database: Database.Database): void {
+  const names = columnNames(database, "member_expiry_sms_settings")
+  const columns: Array<[string, string]> = [
+    ["send_window_start_hour", "INTEGER NOT NULL DEFAULT 9"],
+    ["send_window_start_minute", "INTEGER NOT NULL DEFAULT 0"],
+    ["send_window_end_hour", "INTEGER NOT NULL DEFAULT 20"],
+    ["send_window_end_minute", "INTEGER NOT NULL DEFAULT 0"],
+  ]
+  for (const [name, definition] of columns) {
+    if (!names.has(name)) {
+      database.exec(
+        `ALTER TABLE member_expiry_sms_settings ADD COLUMN ${name} ${definition}`,
+      )
+    }
+  }
+}
+
 function seedExpirySmsDefaults(database: Database.Database): void {
   database
     .prepare(
       `INSERT INTO member_expiry_sms_settings (
-         id, enabled, store_name, catch_up_grace_minutes
+         id, enabled, store_name, catch_up_grace_minutes,
+         send_window_start_hour, send_window_start_minute,
+         send_window_end_hour, send_window_end_minute
        )
-       SELECT 1, 0, ?, ?
+       SELECT 1, 0, ?, ?, ?, ?, ?, ?
        WHERE NOT EXISTS (
          SELECT 1 FROM member_expiry_sms_settings WHERE id = 1
        )`,
     )
-    .run(DEFAULT_STORE_NAME, DEFAULT_CATCH_UP_GRACE_MINUTES)
+    .run(
+      DEFAULT_STORE_NAME,
+      DEFAULT_CATCH_UP_GRACE_MINUTES,
+      DEFAULT_SEND_WINDOW_START_HOUR,
+      DEFAULT_SEND_WINDOW_START_MINUTE,
+      DEFAULT_SEND_WINDOW_END_HOUR,
+      DEFAULT_SEND_WINDOW_END_MINUTE,
+    )
 
   const ruleCount = database
     .prepare("SELECT COUNT(*) AS count FROM member_expiry_sms_rules")
@@ -178,5 +212,6 @@ export function migrateMemberExpirySmsIfNeeded(
 ): void {
   addMemberOptOutColumn(database)
   createExpirySmsTables(database)
+  addQuietHoursColumns(database)
   seedExpirySmsDefaults(database)
 }

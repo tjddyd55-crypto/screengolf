@@ -13,6 +13,10 @@ export type MemberExpirySmsSettings = {
   store_name: string
   store_phone: string
   catch_up_grace_minutes: number
+  send_window_start_hour: number
+  send_window_start_minute: number
+  send_window_end_hour: number
+  send_window_end_minute: number
   sms_unit_price: number | null
   lms_unit_price: number | null
   updated_at: string
@@ -93,6 +97,10 @@ type SettingsRow = {
   store_name: string
   store_phone: string
   catch_up_grace_minutes: number
+  send_window_start_hour: number
+  send_window_start_minute: number
+  send_window_end_hour: number
+  send_window_end_minute: number
   sms_unit_price: number | null
   lms_unit_price: number | null
   updated_at: string
@@ -157,8 +165,10 @@ export function getMemberExpirySmsSettings(): MemberExpirySmsSettings {
   const row = getDb()
     .prepare(
       `SELECT enabled, bank_name, account_number, account_holder, store_name,
-              store_phone, catch_up_grace_minutes, sms_unit_price, lms_unit_price,
-              updated_at
+              store_phone, catch_up_grace_minutes,
+              send_window_start_hour, send_window_start_minute,
+              send_window_end_hour, send_window_end_minute,
+              sms_unit_price, lms_unit_price, updated_at
        FROM member_expiry_sms_settings WHERE id = 1`,
     )
     .get() as SettingsRow
@@ -174,6 +184,10 @@ export function updateMemberExpirySmsSettings(
     store_name: string
     store_phone: string
     catch_up_grace_minutes: number
+    send_window_start_hour: number
+    send_window_start_minute: number
+    send_window_end_hour: number
+    send_window_end_minute: number
     sms_unit_price: number | null
     lms_unit_price: number | null
   }>,
@@ -184,6 +198,8 @@ export function updateMemberExpirySmsSettings(
       `UPDATE member_expiry_sms_settings
        SET enabled = ?, bank_name = ?, account_number = ?, account_holder = ?,
            store_name = ?, store_phone = ?, catch_up_grace_minutes = ?,
+           send_window_start_hour = ?, send_window_start_minute = ?,
+           send_window_end_hour = ?, send_window_end_minute = ?,
            sms_unit_price = ?, lms_unit_price = ?, updated_at = datetime('now')
        WHERE id = 1`,
     )
@@ -195,6 +211,10 @@ export function updateMemberExpirySmsSettings(
       input.store_name ?? current.store_name,
       input.store_phone ?? current.store_phone,
       input.catch_up_grace_minutes ?? current.catch_up_grace_minutes,
+      input.send_window_start_hour ?? current.send_window_start_hour,
+      input.send_window_start_minute ?? current.send_window_start_minute,
+      input.send_window_end_hour ?? current.send_window_end_hour,
+      input.send_window_end_minute ?? current.send_window_end_minute,
       input.sms_unit_price !== undefined
         ? input.sms_unit_price
         : current.sms_unit_price,
@@ -501,6 +521,16 @@ export function updateMemberExpirySmsSend(
       input.status,
       id,
     )
+}
+
+export function releasePendingMemberExpirySmsSend(id: number): boolean {
+  const result = getDb()
+    .prepare(
+      `DELETE FROM member_expiry_sms_sends
+       WHERE id = ? AND status = 'pending'`,
+    )
+    .run(id)
+  return result.changes === 1
 }
 
 export function reclaimFailedOrUnknownSend(id: number): boolean {

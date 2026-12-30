@@ -9,6 +9,7 @@ import {
   listMemberExpirySmsRules,
   listStalePendingSends,
   reclaimFailedOrUnknownSend,
+  releasePendingMemberExpirySmsSend,
   updateMemberExpirySmsSend,
   type MemberExpirySmsRule,
   type MemberExpirySmsSend,
@@ -23,12 +24,25 @@ import {
   evaluateMemberEligibility,
   ruleAppliesToPlan,
 } from "@/lib/member-expiry-sms/eligibility"
-import { parseIsoDate } from "@/lib/member-expiry-sms/kst"
+import {
+  carryOverBlockReason,
+  isCarryOverMessageAccurate,
+} from "@/lib/member-expiry-sms/carry-over"
+import { getKstDateTime, parseIsoDate } from "@/lib/member-expiry-sms/kst"
 import {
   getExpirySmsMemberSnapshot,
   listExpirySmsMemberSnapshots,
 } from "@/lib/member-expiry-sms/member-snapshot"
-import { isAfterExpiryRule, isWithinSendWindow, resolveSendDate } from "@/lib/member-expiry-sms/schedule"
+import {
+  isWithinQuietHoursWindow,
+  sendWindowFromSettings,
+} from "@/lib/member-expiry-sms/quiet-hours"
+import {
+  isAfterExpiryRule,
+  resolveDispatchKind,
+  resolveSendDate,
+  type DispatchKind,
+} from "@/lib/member-expiry-sms/schedule"
 import { classifyStoreSmsSendResult } from "@/lib/member-expiry-sms/send-outcome"
 import { sendExpirySms } from "@/lib/member-expiry-sms/sender"
 import { renderExpirySmsTemplate } from "@/lib/member-expiry-sms/template"
@@ -123,24 +137,38 @@ function logExclusion(input: {
   })
 }
 
-function ruleIsDueToday(
+function currentDispatchKind(
   rule: MemberExpirySmsRule,
   expiryDate: string,
   settings: MemberExpirySmsSettings,
   now: Date,
-): boolean {
+): DispatchKind | null {
   const sendDate = resolveSendDate(expiryDate, {
     offsetKind: rule.offset_kind,
     offsetDays: rule.offset_days,
   })
-  if (!sendDate) return false
-  return isWithinSendWindow({
+  if (!sendDate) return null
+  return resolveDispatchKind({
     now,
     sendDate,
     sendHour: rule.send_hour,
     sendMinute: rule.send_minute,
     catchUpGraceMinutes: settings.catch_up_grace_minutes,
+    withinQuietHours: isWithinQuietHoursWindow(
+      now,
+      sendWindowFromSettings(settings),
+    ),
   })
+}
+
+function automaticSendAllowed(
+  settings: MemberExpirySmsSettings,
+  now: Date,
+): boolean {
+  return (
+    settings.enabled &&
+    isWithinQuietHoursWindow(now, sendWindowFromSettings(settings))
+  )
 }
 
 async function sendClaimedRow(input: {
@@ -148,15 +176,34 @@ async function sendClaimedRow(input: {
   rule: MemberExpirySmsRule
   settings: MemberExpirySmsSettings
   now: Date
-}): Promise<"sent" | "failed" | "unknown" | "excluded"> {
+  dispatchKind: DispatchKind
+  enforceQuietHours: boolean
+}): Promise<"sent" | "failed" | "unknown" | "excluded" | "skipped"> {
+  const latestSettings = getMemberExpirySmsSettings()
+  const settings = {
+    ...latestSettings,
+    enabled: input.enforceQuietHours ? latestSettings.enabled : true,
+  }
+
+  if (
+    input.enforceQuietHours &&
+    !automaticSendAllowed(settings, input.now)
+  ) {
+    releasePendingMemberExpirySmsSend(input.claimed.id)
+    return "skipped"
+  }
+
+  const latestRule = getMemberExpirySmsRule(input.rule.id)
   const latest = getExpirySmsMemberSnapshot(input.claimed.member_id)
   const eligibility = evaluateMemberEligibility({
     member: latest,
-    ruleEnabled: input.rule.enabled,
-    featureEnabled: input.settings.enabled,
-    afterExpiryRule: isAfterExpiryRule({ offsetKind: input.rule.offset_kind }),
-    targetAllPlans: input.rule.target_all_plans,
-    planTypeIds: input.rule.plan_type_ids,
+    ruleEnabled: latestRule?.enabled ?? false,
+    featureEnabled: settings.enabled,
+    afterExpiryRule: isAfterExpiryRule({
+      offsetKind: latestRule?.offset_kind ?? input.rule.offset_kind,
+    }),
+    targetAllPlans: latestRule?.target_all_plans ?? input.rule.target_all_plans,
+    planTypeIds: latestRule?.plan_type_ids ?? input.rule.plan_type_ids,
     expectedExpiry: input.claimed.expiry_date,
   })
 
@@ -183,15 +230,49 @@ async function sendClaimedRow(input: {
     return "excluded"
   }
 
+  const activeRule = latestRule ?? input.rule
   const template = resolveRuleTemplate(
-    input.rule.message_template,
+    activeRule.message_template,
     getPlanMessageTemplate(latest.plan_type_id),
   )
+
+  if (input.dispatchKind === "carry_over") {
+    const accuracy = {
+      offsetKind: activeRule.offset_kind,
+      offsetDays: activeRule.offset_days,
+      expiryDate: input.claimed.expiry_date,
+      today: getKstDateTime(input.now).date,
+      template,
+    }
+    if (!isCarryOverMessageAccurate(accuracy)) {
+      const message = carryOverBlockReason(accuracy)
+      updateMemberExpirySmsSend(input.claimed.id, {
+        status: "excluded",
+        exclusionReason: "carry_over_blocked",
+        errorMessage: message,
+      })
+      insertMemberExpirySmsLog({
+        sendId: input.claimed.id,
+        memberId: latest.id,
+        expiryDate: input.claimed.expiry_date,
+        ruleId: activeRule.id,
+        status: "excluded",
+        phone: latest.phone,
+        memberName: latest.name,
+        planName: latest.plan_name,
+        ruleName: activeRule.name,
+        exclusionReason: "carry_over_blocked",
+        errorMessage: message,
+      })
+      return "excluded"
+    }
+  }
+
   const rendered = renderExpirySmsTemplate(
     template,
     buildTemplateValues({
       member: latest,
-      settings: input.settings,
+      settings,
       now: input.now,
     }),
   )
@@ -221,11 +302,19 @@ async function sendClaimedRow(input: {
     return "failed"
   }
 
+  if (
+    input.enforceQuietHours &&
+    !automaticSendAllowed(getMemberExpirySmsSettings(), input.now)
+  ) {
+    releasePendingMemberExpirySmsSend(input.claimed.id)
+    return "skipped"
+  }
+
   const phone = normalizeStoreSmsPhone(latest.phone) ?? latest.phone ?? ""
   const result = await sendExpirySms({
     to: phone,
     message: rendered.message,
-    title: input.rule.name,
+    title: activeRule.name,
   })
   const outcome = classifyStoreSmsSendResult(result)
 
@@ -248,8 +337,8 @@ async function sendClaimedRow(input: {
     phone,
     memberName: latest.name,
     planName: latest.plan_name,
-    ruleName: input.rule.name,
-    messageBody: rendered.message,
+      ruleName: activeRule.name,
+      messageBody: rendered.message,
     messageType: rendered.messageType,
     errorCode: outcome.status === "sent" ? null : outcome.errorCode,
     errorMessage: outcome.status === "sent" ? null : outcome.errorMessage,
@@ -278,7 +367,13 @@ async function processMemberRule(input: {
     return
   }
 
-  if (!ruleIsDueToday(input.rule, expiry, input.settings, input.now)) {
+  const dispatchKind = currentDispatchKind(
+    input.rule,
+    expiry,
+    input.settings,
+    input.now,
+  )
+  if (!dispatchKind) {
     input.summary.skipped += 1
     return
   }
@@ -328,7 +423,13 @@ async function processMemberRule(input: {
     rule: input.rule,
     settings: input.settings,
     now: input.now,
+    dispatchKind,
+    enforceQuietHours: true,
   })
+  if (status === "skipped") {
+    input.summary.skipped += 1
+    return
+  }
   input.summary.processed += 1
   input.summary[status] += 1
 }
@@ -339,6 +440,9 @@ async function runDispatch(now: Date): Promise<DispatchSummary> {
 
   const settings = getMemberExpirySmsSettings()
   if (!settings.enabled) return summary
+  if (!isWithinQuietHoursWindow(now, sendWindowFromSettings(settings))) {
+    return summary
+  }
 
   const rules = listMemberExpirySmsRules().filter((rule) => rule.enabled)
   const members = listExpirySmsMemberSnapshots()
@@ -379,6 +483,12 @@ export async function resendMemberExpirySms(input: {
     throw new Error("실패 또는 확인 필요 건만 재발송할 수 있습니다.")
   }
 
+  const settings = getMemberExpirySmsSettings()
+  const now = input.now ?? new Date()
+  if (!isWithinQuietHoursWindow(now, sendWindowFromSettings(settings))) {
+    throw new Error("자동문자 발송 허용 시간 밖에서는 재발송할 수 없습니다.")
+  }
+
   const claimed = reclaimFailedOrUnknownSend(current.id)
   if (!claimed) {
     throw new Error("재발송 잠금에 실패했습니다.")
@@ -387,7 +497,6 @@ export async function resendMemberExpirySms(input: {
   const rule = getMemberExpirySmsRule(current.rule_id)
   if (!rule) throw new Error("발송 규칙을 찾을 수 없습니다.")
 
-  const settings = getMemberExpirySmsSettings()
   const pending = getMemberExpirySmsSend(current.id)
   if (!pending) throw new Error("발송 기록을 찾을 수 없습니다.")
 
@@ -395,7 +504,9 @@ export async function resendMemberExpirySms(input: {
     claimed: pending,
     rule,
     settings: { ...settings, enabled: true },
-    now: input.now ?? new Date(),
+    now,
+    dispatchKind: "same_day",
+    enforceQuietHours: false,
   })
 
   const updated = getMemberExpirySmsSend(current.id)

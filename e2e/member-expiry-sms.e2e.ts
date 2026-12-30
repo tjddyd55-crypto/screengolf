@@ -5,6 +5,23 @@ import path from "node:path"
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts/expiry-sms"
 
+function kstDatePlusDays(days: number): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "01"
+  const utc = Date.UTC(
+    Number(read("year")),
+    Number(read("month")) - 1,
+    Number(read("day")) + days,
+  )
+  return new Date(utc).toISOString().slice(0, 10)
+}
+
 async function seed(request: {
   post: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
   put: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
@@ -14,6 +31,7 @@ async function seed(request: {
   const morning = planJson.data.find((plan) => plan.code === "morning_flat")
   const night = planJson.data.find((plan) => plan.code === "night_flat")
   if (!morning || !night) throw new Error("plan types missing")
+  const expiryInThreeDays = kstDatePlusDays(3)
 
   await request.post("/api/admin/members", {
     data: {
@@ -21,7 +39,7 @@ async function seed(request: {
       nickname: "오전왕",
       phone: "01011112222",
       plan_type_id: morning.id,
-      expires_at: "2027-01-02",
+      expires_at: expiryInThreeDays,
       is_active: true,
     },
   })
@@ -31,7 +49,7 @@ async function seed(request: {
       nickname: "야간왕",
       phone: "01033334444",
       plan_type_id: night.id,
-      expires_at: "2027-01-02",
+      expires_at: expiryInThreeDays,
       is_active: true,
     },
   })
@@ -40,7 +58,7 @@ async function seed(request: {
       name: "박제외",
       phone: "01055556666",
       plan_type_id: morning.id,
-      expires_at: "2027-01-02",
+      expires_at: expiryInThreeDays,
       expiry_sms_opt_out: true,
     },
   })
@@ -207,6 +225,8 @@ test("admin expiry sms screens render and stay usable", async ({ page, request }
   await expect(page.getByRole("heading", { name: "만기 자동문자 설정" })).toBeVisible()
   await expect(page.getByText("자동 발송 OFF")).toBeVisible()
   await expect(page.getByText("같은 날 따라잡기: 예를 들어")).toBeVisible()
+  await expect(page.getByLabel("자동문자 발송 허용 시간 시작")).toBeVisible()
+  await expect(page.getByText("제외/이월 불가")).toBeVisible()
   await page.getByLabel("실제 회원").selectOption({ index: 1 })
   await page.getByRole("button", { name: "미리보기" }).click()
   await expect(page.getByText("바이트")).toBeVisible()

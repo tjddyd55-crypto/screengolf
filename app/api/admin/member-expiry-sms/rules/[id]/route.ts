@@ -2,9 +2,11 @@ import { NextResponse } from "next/server"
 import {
   deleteMemberExpirySmsRule,
   getMemberExpirySmsRule,
+  getMemberExpirySmsSettings,
   updateMemberExpirySmsRule,
 } from "@/lib/db/member-expiry-sms"
 import {
+  assertRuleTimeInsideWindow,
   assertTemplateTokens,
   parseHour,
   parseMinute,
@@ -47,6 +49,14 @@ export async function PATCH(request: Request, context: RouteContext) {
       assertTemplateTokens(body.message_template)
     }
 
+    const sendHour =
+      body.send_hour === undefined ? current.send_hour : parseHour(body.send_hour)
+    const sendMinute =
+      body.send_minute === undefined
+        ? current.send_minute
+        : parseMinute(body.send_minute)
+    assertRuleTimeInsideWindow(sendHour, sendMinute, getMemberExpirySmsSettings())
+
     const updated = updateMemberExpirySmsRule(ruleId, {
       name: body.name?.trim(),
       enabled: body.enabled,
@@ -55,9 +65,8 @@ export async function PATCH(request: Request, context: RouteContext) {
         body.offset_days === undefined && body.offset_kind === undefined
           ? undefined
           : parseOffsetDays(offsetKind, body.offset_days ?? current.offset_days),
-      send_hour: body.send_hour === undefined ? undefined : parseHour(body.send_hour),
-      send_minute:
-        body.send_minute === undefined ? undefined : parseMinute(body.send_minute),
+      send_hour: body.send_hour === undefined ? undefined : sendHour,
+      send_minute: body.send_minute === undefined ? undefined : sendMinute,
       target_all_plans: body.target_all_plans,
       plan_type_ids: body.plan_type_ids,
       message_template: body.message_template,
