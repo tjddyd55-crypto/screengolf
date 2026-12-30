@@ -73,7 +73,10 @@ describe("display device enrollment", () => {
     })
     expect(pending.pending).toBe(true)
 
-    api.approveEnrolledDevice(started.device.id)
+    api.approveDeviceByPairingCode({
+      pairingCode: started.pairingCode,
+      unitCode: "display-1",
+    })
     const claimed = api.claimApprovedCredential({
       deviceId: started.device.id,
       pairingCode: started.pairingCode,
@@ -131,7 +134,10 @@ describe("display device enrollment", () => {
       unitCode: "display-1",
       rateKey: "test-revoke",
     })
-    api.approveEnrolledDevice(started.device.id)
+    api.approveDeviceByPairingCode({
+      pairingCode: started.pairingCode,
+      unitCode: "display-1",
+    })
     const claimed = api.claimApprovedCredential({
       deviceId: started.device.id,
       pairingCode: started.pairingCode,
@@ -153,7 +159,10 @@ describe("display device enrollment", () => {
       unitCode: "display-1",
       rateKey: "test-renew",
     })
-    api.approveEnrolledDevice(started.device.id)
+    api.approveDeviceByPairingCode({
+      pairingCode: started.pairingCode,
+      unitCode: "display-1",
+    })
     const claimed = api.claimApprovedCredential({
       deviceId: started.device.id,
       pairingCode: started.pairingCode,
@@ -164,5 +173,155 @@ describe("display device enrollment", () => {
     expect(api.authenticateDeviceCredential(claimed.credential)?.status).toBe(
       "approved",
     )
+  })
+
+  it("rejects approval when the pairing code is wrong", async () => {
+    const api = await loadApi()
+    const started = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "test-wrong-code",
+      clientKey: "ip-a",
+    })
+    expect(() =>
+      api.approveDeviceByPairingCode({
+        pairingCode: "WRONGCOD",
+        unitCode: "display-1",
+      }),
+    ).toThrow(/일치하지 않습니다/)
+    expect(api.getEnrollmentPublic(started.device.id)?.status).toBe("pending")
+  })
+
+  it("approves only the pending device that matches the pairing code", async () => {
+    const api = await loadApi()
+    const storePc = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "test-store",
+      clientKey: "ip-store",
+      clientHint: "Chrome · Windows",
+    })
+    const outsider = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "test-outsider",
+      clientKey: "ip-outsider",
+      clientHint: "Firefox · Linux",
+    })
+
+    const approved = api.approveDeviceByPairingCode({
+      pairingCode: storePc.pairingCode,
+      unitCode: "display-1",
+      label: "입구 display-1",
+    })
+    expect(approved.id).toBe(storePc.device.id)
+    expect(approved.status).toBe("approved")
+    expect(api.getEnrollmentPublic(outsider.device.id)?.status).toBe("pending")
+    expect(api.listEnrolledDevices().some((device) => device.client_hint === "Chrome · Windows")).toBe(true)
+  })
+
+  it("rejects an expired pairing code", async () => {
+    const api = await loadApi()
+    const started = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "test-expired-approve",
+      clientKey: "ip-expired",
+    })
+    api.expirePairingForTests(started.device.id)
+    expect(() =>
+      api.approveDeviceByPairingCode({
+        pairingCode: started.pairingCode,
+        unitCode: "display-1",
+      }),
+    ).toThrow(/만료/)
+    expect(api.getEnrollmentPublic(started.device.id)).toBeNull()
+  })
+
+  it("caps pending enrollments per unit and client", async () => {
+    const api = await loadApi()
+    api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "cap-1",
+      clientKey: "ip-cap",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "cap-2",
+      clientKey: "ip-cap",
+    })
+    expect(() =>
+      api.startDeviceEnrollment({
+        unitCode: "display-1",
+        rateKey: "cap-3",
+        clientKey: "ip-cap",
+      }),
+    ).toThrow(/PENDING_CAP/)
+
+    api.startDeviceEnrollment({
+      unitCode: "display-2",
+      rateKey: "cap-unit-1",
+      clientKey: "ip-b",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-2",
+      rateKey: "cap-unit-2",
+      clientKey: "ip-c",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-2",
+      rateKey: "cap-unit-3",
+      clientKey: "ip-d",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-2",
+      rateKey: "cap-unit-4",
+      clientKey: "ip-e",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-2",
+      rateKey: "cap-unit-5",
+      clientKey: "ip-f",
+    })
+    expect(() =>
+      api.startDeviceEnrollment({
+        unitCode: "display-2",
+        rateKey: "cap-unit-6",
+        clientKey: "ip-g",
+      }),
+    ).toThrow(/PENDING_CAP/)
+  })
+
+  it("hides expired pending requests from the admin list", async () => {
+    const api = await loadApi()
+    const started = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "test-hide-expired",
+      clientKey: "ip-hide",
+    })
+    api.expirePairingForTests(started.device.id)
+    expect(api.listEnrolledDevices().find((device) => device.id === started.device.id)).toBeUndefined()
+  })
+
+  it("reenroll revokes the old credential and requires a new code", async () => {
+    const api = await loadApi()
+    const started = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "test-reenroll",
+      clientKey: "ip-reenroll",
+    })
+    api.approveDeviceByPairingCode({
+      pairingCode: started.pairingCode,
+      unitCode: "display-1",
+    })
+    const claimed = api.claimApprovedCredential({
+      deviceId: started.device.id,
+      pairingCode: started.pairingCode,
+    })
+    const reenrolled = api.reenrollDevice(started.device.id)
+    expect(reenrolled.status).toBe("revoked")
+    expect(api.authenticateDeviceCredential(claimed.credential)).toBeNull()
+    expect(() =>
+      api.approveDeviceByPairingCode({
+        pairingCode: started.pairingCode,
+        unitCode: "display-1",
+      }),
+    ).toThrow(/일치하지 않습니다/)
   })
 })

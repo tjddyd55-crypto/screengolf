@@ -723,6 +723,8 @@ function createClubDisplaySupportTables(database: Database.Database): void {
       credential_expires_at TEXT,
       credential_claimed INTEGER NOT NULL DEFAULT 0,
       last_seen_at TEXT,
+      client_hint TEXT,
+      client_key TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -760,8 +762,26 @@ function migrateClubDisplayIntegrationIfNeeded(
     rebuildDisplayScenesWithClubModes(database)
     rebuildDisplaySettingsWithClubModes(database)
     createClubDisplaySupportTables(database)
+    migrateEnrolledDeviceHintColumns(database)
   } finally {
     database.pragma(`foreign_keys = ${foreignKeys ? "ON" : "OFF"}`)
+  }
+}
+
+function migrateEnrolledDeviceHintColumns(database: Database.Database): void {
+  const columns = database
+    .prepare("PRAGMA table_info(display_enrolled_devices)")
+    .all() as { name: string }[]
+  const names = new Set(columns.map((column) => column.name))
+  if (!names.has("client_hint")) {
+    database.exec(
+      "ALTER TABLE display_enrolled_devices ADD COLUMN client_hint TEXT",
+    )
+  }
+  if (!names.has("client_key")) {
+    database.exec(
+      "ALTER TABLE display_enrolled_devices ADD COLUMN client_key TEXT",
+    )
   }
 }
 

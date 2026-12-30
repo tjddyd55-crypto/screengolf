@@ -2,6 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import DisplayEnrollmentPanel, {
+  type EnrollmentRow,
+} from "@/components/admin/DisplayEnrollmentPanel"
 import styles from "../../admin.module.css"
 
 type DeviceRow = {
@@ -18,15 +21,6 @@ type DeviceRow = {
   monitorPowerLabel: string
 }
 
-type EnrollmentRow = {
-  id: string
-  label: string
-  unit_code: string
-  status: "pending" | "approved" | "revoked"
-  last_seen_at: string | null
-  created_at: string
-}
-
 export default function AdminDisplayDevicesPage() {
   const [devices, setDevices] = useState<DeviceRow[]>([])
   const [enrollments, setEnrollments] = useState<EnrollmentRow[]>([])
@@ -40,8 +34,7 @@ export default function AdminDisplayDevicesPage() {
   const [message, setMessage] = useState("")
   const [password, setPassword] = useState("")
   const [needsLogin, setNeedsLogin] = useState(false)
-  const [renameId, setRenameId] = useState<string | null>(null)
-  const [renameValue, setRenameValue] = useState("")
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   const load = useCallback(async () => {
     const [statusRes, enrollRes] = await Promise.all([
@@ -81,9 +74,11 @@ export default function AdminDisplayDevicesPage() {
       void load()
     }, 0)
     const id = window.setInterval(() => void load(), 10_000)
+    const clock = window.setInterval(() => setNowMs(Date.now()), 1000)
     return () => {
       window.clearTimeout(timer)
       window.clearInterval(id)
+      window.clearInterval(clock)
     }
   }, [load])
 
@@ -104,6 +99,25 @@ export default function AdminDisplayDevicesPage() {
     await load()
   }
 
+  async function approveByCode(input: {
+    pairingCode: string
+    unitCode: string
+    label: string
+  }) {
+    const res = await fetch("/api/admin/display-enrollments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    })
+    const json = (await res.json()) as { success?: boolean; error?: string }
+    if (!res.ok || !json.success) {
+      setError(json.error ?? "승인에 실패했습니다.")
+      return
+    }
+    setMessage("등록 코드가 일치하는 기기만 승인했습니다.")
+    await load()
+  }
+
   async function runAction(id: string, action: string, label?: string) {
     const res = await fetch(`/api/admin/display-enrollments/${id}`, {
       method: "POST",
@@ -115,7 +129,11 @@ export default function AdminDisplayDevicesPage() {
       setError(json.error ?? "처리에 실패했습니다.")
       return
     }
-    setMessage("기기 상태를 변경했습니다.")
+    setMessage(
+      action === "reenroll"
+        ? "기존 인증을 폐기했습니다. 입구 PC의 새 등록 코드를 입력해 다시 승인하세요."
+        : "기기 상태를 변경했습니다.",
+    )
     await load()
   }
 
@@ -173,75 +191,12 @@ export default function AdminDisplayDevicesPage() {
           </button>
         </form>
       ) : (
-        <div className={styles.panel}>
-          <h3>QR 기기 등록</h3>
-          {enrollments.length === 0 ? (
-            <p>대기 중이거나 승인된 QR 기기가 없습니다.</p>
-          ) : (
-            enrollments.map((device) => (
-              <div key={device.id} className={styles.panel}>
-                <h3>
-                  {device.label} · {device.unit_code} · {device.status}
-                </h3>
-                <p>마지막 확인: {device.last_seen_at ?? "-"}</p>
-                {renameId === device.id ? (
-                  <div className={styles.buttonRow}>
-                    <input
-                      className={styles.formInput}
-                      value={renameValue}
-                      onChange={(event) => setRenameValue(event.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className={`${styles.btn} ${styles.btnPrimary}`}
-                      onClick={() => {
-                        void runAction(device.id, "rename", renameValue)
-                        setRenameId(null)
-                      }}
-                    >
-                      이름 저장
-                    </button>
-                  </div>
-                ) : null}
-                <div className={styles.buttonRow}>
-                  {device.status === "pending" ? (
-                    <button
-                      type="button"
-                      className={`${styles.btn} ${styles.btnPrimary}`}
-                      onClick={() => void runAction(device.id, "approve")}
-                    >
-                      승인
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnSecondary}`}
-                    onClick={() => {
-                      setRenameId(device.id)
-                      setRenameValue(device.label)
-                    }}
-                  >
-                    이름 변경
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnDanger}`}
-                    onClick={() => void runAction(device.id, "revoke")}
-                  >
-                    폐기
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnSecondary}`}
-                    onClick={() => void runAction(device.id, "reenroll")}
-                  >
-                    재등록
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <DisplayEnrollmentPanel
+          enrollments={enrollments}
+          nowMs={nowMs}
+          onApprove={approveByCode}
+          onAction={runAction}
+        />
       )}
 
       {devices.length === 0 ? (

@@ -95,6 +95,8 @@ test.describe("existing display URLs", () => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto(DISPLAY_1)
     await expect(page.getByTestId("pairing-code")).toBeVisible({ timeout: 20_000 })
+    const pairingCode = (await page.getByTestId("pairing-code").innerText()).trim()
+    expect(pairingCode).toMatch(/^[A-Z0-9]{8}$/)
 
     const login = await request.post("/api/admin/auth/login", {
       data: { password: "e2e-admin-password" },
@@ -107,22 +109,32 @@ test.describe("existing display URLs", () => {
     }
     const pending = listJson.data?.devices.find((device) => device.status === "pending")
     expect(pending?.id).toBeTruthy()
+    expect(JSON.stringify(listJson)).not.toContain(pairingCode)
+
+    const blindApprove = await request.post(
+      `/api/admin/display-enrollments/${pending!.id}`,
+      { data: { action: "approve" } },
+    )
+    expect(blindApprove.status()).toBe(400)
 
     await page.goto("/admin/display-devices")
     await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
     await page.getByRole("button", { name: "확인" }).click()
     await expect(page.getByText("QR 기기 등록")).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByText("pending").first()).toBeVisible()
+    await expect(page.getByLabel("입구 PC 등록 코드")).toBeVisible()
+    await expect(page.getByText("대기").first()).toBeVisible()
+    await expect(page.getByRole("button", { name: "승인", exact: true })).toHaveCount(0)
+    await expect(page.locator("body")).not.toContainText(pairingCode)
     await saveShot(page, "admin-devices-pending-1920x1080.png")
 
-    const approve = await request.post(
-      `/api/admin/display-enrollments/${pending!.id}`,
-      { data: { action: "approve" } },
-    )
-    expect(approve.ok()).toBeTruthy()
+    await page.getByLabel("입구 PC 등록 코드").fill("WRONGCOD")
+    await page.getByRole("button", { name: "코드로 승인" }).click()
+    await expect(page.getByText("등록 코드가 일치하지 않습니다.")).toBeVisible()
 
-    await page.goto("/admin/display-devices")
-    await expect(page.getByText("approved")).toBeVisible({ timeout: 20_000 })
+    await page.getByLabel("입구 PC 등록 코드").fill(pairingCode)
+    await page.getByLabel("승인할 전광판").selectOption("display-1")
+    await page.getByRole("button", { name: "코드로 승인" }).click()
+    await expect(page.getByText("승인됨")).toBeVisible({ timeout: 20_000 })
     await saveShot(page, "admin-devices-approved-1920x1080.png")
 
     for (const size of [

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { startDeviceEnrollment } from "@/lib/db/display-enrollment"
+import { shortenClientHint } from "@/lib/display/device-crypto"
 
 export const dynamic = "force-dynamic"
 
@@ -18,10 +19,13 @@ export async function POST(request: Request) {
       label?: string
     }
     const unitCode = body.unitCode?.trim() || "display-1"
+    const ip = clientKey(request)
     const started = startDeviceEnrollment({
       unitCode,
       label: body.label,
-      rateKey: `start:${clientKey(request)}`,
+      rateKey: `start:${ip}`,
+      clientKey: ip,
+      clientHint: shortenClientHint(request.headers.get("user-agent")),
     })
     return NextResponse.json(
       {
@@ -38,7 +42,7 @@ export async function POST(request: Request) {
     )
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
-    if (message === "RATE_LIMITED") {
+    if (message === "RATE_LIMITED" || message === "PENDING_CAP") {
       return NextResponse.json(
         { success: false, error: "등록 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요." },
         { status: 429 },

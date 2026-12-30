@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { requireAdminApi } from "@/lib/admin/require-admin"
 import {
-  approveEnrolledDevice,
   reenrollDevice,
   renameEnrolledDevice,
   revokeEnrolledDevice,
@@ -25,10 +24,13 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     if (body.action === "approve") {
-      return NextResponse.json({
-        success: true,
-        data: approveEnrolledDevice(id),
-      })
+      return NextResponse.json(
+        {
+          success: false,
+          error: "대기 기기는 입구 PC에 표시된 등록 코드를 입력해야만 승인할 수 있습니다.",
+        },
+        { status: 400 },
+      )
     }
     if (body.action === "rename") {
       return NextResponse.json({
@@ -43,11 +45,9 @@ export async function POST(request: Request, context: RouteContext) {
       })
     }
     if (body.action === "reenroll") {
-      const result = reenrollDevice(id)
       return NextResponse.json({
         success: true,
-        data: result.device,
-        pairingCode: result.pairingCode,
+        data: reenrollDevice(id),
       })
     }
 

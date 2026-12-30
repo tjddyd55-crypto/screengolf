@@ -19,6 +19,7 @@ import { describeClubApiConfig } from "@/lib/club-display/env"
 import { isClubCacheStale } from "@/lib/club-display/stale"
 import {
   formatKstClock,
+  formatStoredKst,
   getKstYearMonth,
 } from "@/lib/club-display/timezone"
 import { isClubDisplayMode } from "@/lib/admin/constants"
@@ -222,6 +223,10 @@ describe("KST display time", () => {
     const utcEvening = new Date("2026-01-31T15:30:00.000Z")
     expect(getKstYearMonth(utcEvening)).toBe("2026-02")
     expect(formatKstClock(utcEvening)).toBe("2026.02.01 00:30:00")
+  })
+
+  it("treats timezone-less SQLite timestamps as UTC before showing KST", () => {
+    expect(formatStoredKst("2026-01-31 15:30:00")).toBe("2026.02.01 00:30:00")
   })
 })
 

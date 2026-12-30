@@ -222,12 +222,16 @@ export function useClubDisplayRuntime(input: {
         return
       }
       if (!res.ok) {
+        pairingRef.current = null
+        window.sessionStorage.removeItem("display-pairing")
+        setPairingCode(null)
         setPairingError(json.error ?? "등록 코드를 확인할 수 없습니다.")
+        await ensurePairing()
       }
     } catch {
       setPairingError("승인 상태를 확인하지 못했습니다.")
     }
-  }, [loadQr])
+  }, [ensurePairing, loadQr])
 
   const loadRanking = useCallback(async () => {
     try {

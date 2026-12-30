@@ -42,7 +42,9 @@ export default function ClubQrPairingScreen({
         >
           {pairingCode ?? "--------"}
         </p>
-        <p className={styles.qrHint}>상태: {status}</p>
+        <p className={styles.qrHint}>
+          상태: {status === "pending" ? "대기" : status}
+        </p>
         {error ? <p className={styles.qrHint}>{error}</p> : null}
       </div>
       <div className={styles.qrFooter}>

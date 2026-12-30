@@ -57,6 +57,21 @@ export function formatKstDateTime(value: DateInput): string {
   return formatKstClock(value)
 }
 
+/** SQLite datetime('now')처럼 타임존이 없는 값은 UTC로 해석한다. */
+export function parseStoredTime(value: string): Date {
+  if (/Z$|[+-]\d{2}:\d{2}$/.test(value) || value.includes("T")) {
+    return new Date(value)
+  }
+  return new Date(`${value.replace(" ", "T")}Z`)
+}
+
+export function formatStoredKst(value: string | null | undefined): string {
+  if (!value) return "-"
+  const date = parseStoredTime(value)
+  if (Number.isNaN(date.getTime())) return "-"
+  return formatKstClock(date)
+}
+
 export function kstNowIso(value: DateInput = new Date()): string {
   const parts = kstParts(value)
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}+09:00`
