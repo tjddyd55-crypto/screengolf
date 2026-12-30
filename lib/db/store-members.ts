@@ -21,6 +21,7 @@ export type StoreMember = {
   expires_at: string | null
   memo: string | null
   is_active: boolean
+  expiry_sms_opt_out: boolean
   created_at: string
   updated_at: string
 }
@@ -42,6 +43,7 @@ type MemberRow = {
   expires_at: string | null
   memo: string | null
   is_active: number
+  expiry_sms_opt_out: number | null
   created_at: string
   updated_at: string
 }
@@ -64,6 +66,7 @@ const MEMBER_SELECT = `
     m.expires_at,
     m.memo,
     m.is_active,
+    COALESCE(m.expiry_sms_opt_out, 0) AS expiry_sms_opt_out,
     m.created_at,
     m.updated_at
   FROM store_members m
@@ -74,6 +77,7 @@ function mapMember(row: MemberRow): StoreMember {
   return {
     ...row,
     is_active: row.is_active === 1,
+    expiry_sms_opt_out: (row.expiry_sms_opt_out ?? 0) === 1,
   }
 }
 
@@ -149,14 +153,16 @@ export function createMember(input: {
   expires_at?: string | null
   memo?: string | null
   is_active?: boolean
+  expiry_sms_opt_out?: boolean
 }): StoreMember {
   const planType = resolvePlanType(input.plan_type_id)
 
   const result = getDb()
     .prepare(
       `INSERT INTO store_members (
-        name, nickname, phone, plan_type, plan_type_id, expires_at, memo, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        name, nickname, phone, plan_type, plan_type_id, expires_at, memo, is_active,
+        expiry_sms_opt_out
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.name,
@@ -167,6 +173,7 @@ export function createMember(input: {
       input.expires_at ?? null,
       input.memo ?? null,
       (input.is_active ?? true) ? 1 : 0,
+      input.expiry_sms_opt_out ? 1 : 0,
     )
 
   const member = getMemberById(Number(result.lastInsertRowid))
@@ -184,6 +191,7 @@ export function updateMember(
     expires_at: string | null
     memo: string | null
     is_active: boolean
+    expiry_sms_opt_out: boolean
   }>,
 ): StoreMember | null {
   const current = getMemberById(id)
@@ -210,7 +218,8 @@ export function updateMember(
     .prepare(
       `UPDATE store_members
        SET name = ?, nickname = ?, phone = ?, plan_type = ?, plan_type_id = ?,
-           expires_at = ?, memo = ?, is_active = ?, updated_at = datetime('now')
+           expires_at = ?, memo = ?, is_active = ?, expiry_sms_opt_out = ?,
+           updated_at = datetime('now')
        WHERE id = ?`,
     )
     .run(
@@ -222,6 +231,7 @@ export function updateMember(
       input.expires_at !== undefined ? input.expires_at : current.expires_at,
       input.memo !== undefined ? input.memo : current.memo,
       (input.is_active ?? current.is_active) ? 1 : 0,
+      (input.expiry_sms_opt_out ?? current.expiry_sms_opt_out) ? 1 : 0,
       id,
     )
 

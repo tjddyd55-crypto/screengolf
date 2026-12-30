@@ -8,6 +8,7 @@ import {
   type MemberFilter,
 } from "@/lib/db/store-members"
 import { getPlanTypeById } from "@/lib/db/store-plan-types"
+import { getMemberExpirySmsScheduleInfo } from "@/lib/member-expiry-sms/upcoming"
 
 export const dynamic = "force-dynamic"
 
@@ -36,7 +37,10 @@ export async function GET(request: Request) {
     const search = searchParams.get("search") ?? undefined
     const filter = parseFilter(searchParams.get("filter"))
 
-    const data = listMembers({ search, filter })
+    const data = listMembers({ search, filter }).map((member) => ({
+      ...member,
+      expiry_sms: getMemberExpirySmsScheduleInfo(member.id),
+    }))
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error("[admin/members] GET failed:", error)
@@ -57,6 +61,7 @@ export async function POST(request: Request) {
       expires_at?: string | null
       memo?: string | null
       is_active?: boolean
+      expiry_sms_opt_out?: boolean
     }
 
     const name = body.name?.trim()
@@ -90,6 +95,7 @@ export async function POST(request: Request) {
       expires_at: body.expires_at || null,
       memo: body.memo?.trim() || null,
       is_active: body.is_active ?? true,
+      expiry_sms_opt_out: body.expiry_sms_opt_out ?? false,
     })
 
     return NextResponse.json({ success: true, data }, { status: 201 })
@@ -115,6 +121,7 @@ export async function PATCH(request: Request) {
       expires_at?: string | null
       memo?: string | null
       is_active?: boolean
+      expiry_sms_opt_out?: boolean
     }
 
     if (!body.id) {
@@ -149,6 +156,7 @@ export async function PATCH(request: Request) {
       expires_at: body.expires_at,
       memo: body.memo !== undefined ? body.memo?.trim() || null : undefined,
       is_active: body.is_active,
+      expiry_sms_opt_out: body.expiry_sms_opt_out,
     })
 
     if (!data) {

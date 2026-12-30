@@ -1,4 +1,5 @@
 import Database from "better-sqlite3"
+import { migrateMemberExpirySmsIfNeeded } from "@/lib/db/member-expiry-sms-schema"
 import { ensureDataDir, getStoreDbPath } from "@/lib/storage/data-paths"
 
 let db: Database.Database | null = null
@@ -20,6 +21,7 @@ export function getDb(): Database.Database {
     db.pragma("journal_mode = WAL")
     db.pragma("foreign_keys = ON")
     initializeSchema(db)
+    migrateMemberExpirySmsIfNeeded(db)
   }
   return db
 }
