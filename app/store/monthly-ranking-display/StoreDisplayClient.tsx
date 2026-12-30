@@ -141,7 +141,10 @@ export default function StoreDisplayClient({
   }, [])
 
   const rotation = displayState.rotation
-  const rotationActive = Boolean(rotation?.enabled && rotation.items.length > 0)
+  const emergencyNoticeActive = Boolean(rotation?.emergencyNotice)
+  const rotationActive = Boolean(
+    !emergencyNoticeActive && rotation?.enabled && rotation.items.length > 0,
+  )
   const rotationView = rotationActive
     ? resolveRotationIndex({
         items: rotation!.items.map((item, index) => ({

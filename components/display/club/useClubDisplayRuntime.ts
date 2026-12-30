@@ -366,6 +366,13 @@ export function useClubDisplayRuntime(input: {
     return () => {
       cancelled = true
       timers.forEach((id) => window.clearInterval(id))
+      if (overlayTimerRef.current != null) {
+        window.clearTimeout(overlayTimerRef.current)
+        overlayTimerRef.current = null
+      }
+      playingRef.current = false
+      queueRef.current = []
+      setOverlay(null)
     }
   }, [
     input.enabled,
