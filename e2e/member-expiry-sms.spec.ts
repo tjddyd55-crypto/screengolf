@@ -1,0 +1,236 @@
+import { expect, test } from "@playwright/test"
+import Database from "better-sqlite3"
+import fs from "node:fs"
+import path from "node:path"
+
+const ARTIFACT_DIR = "/opt/cursor/artifacts/expiry-sms"
+
+async function seed(request: {
+  post: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
+  put: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
+}) {
+  const plans = await fetch("http://127.0.0.1:3010/api/admin/plan-types?activeOnly=true")
+  const planJson = (await plans.json()) as { data: Array<{ id: number; code: string }> }
+  const morning = planJson.data.find((plan) => plan.code === "morning_flat")
+  const night = planJson.data.find((plan) => plan.code === "night_flat")
+  if (!morning || !night) throw new Error("plan types missing")
+
+  await request.post("/api/admin/members", {
+    data: {
+      name: "김오전",
+      nickname: "오전왕",
+      phone: "01011112222",
+      plan_type_id: morning.id,
+      expires_at: "2027-01-02",
+      is_active: true,
+    },
+  })
+  await request.post("/api/admin/members", {
+    data: {
+      name: "이야간",
+      nickname: "야간왕",
+      phone: "01033334444",
+      plan_type_id: night.id,
+      expires_at: "2027-01-02",
+      is_active: true,
+    },
+  })
+  await request.post("/api/admin/members", {
+    data: {
+      name: "박제외",
+      phone: "01055556666",
+      plan_type_id: morning.id,
+      expires_at: "2027-01-02",
+      expiry_sms_opt_out: true,
+    },
+  })
+
+  await request.put("/api/admin/member-expiry-sms/settings", {
+    data: {
+      enabled: false,
+      bank_name: "테스트은행",
+      account_number: "000-0000-0000",
+      account_holder: "테스트예금주",
+      store_name: "일산 가자 24시 스크린 골프",
+      store_phone: "031-000-0000",
+      plans: [
+        { plan_type_id: morning.id, extension_amount: 10000, message_template: null },
+        { plan_type_id: night.id, extension_amount: 20000, message_template: null },
+      ],
+    },
+  })
+}
+
+function seedHistoryRows() {
+  const dbPath = path.join(process.cwd(), "data/e2e-expiry-sms/store.db")
+  const db = new Database(dbPath)
+  const insert = db.prepare(
+    `INSERT INTO member_expiry_sms_logs (
+       member_id, expiry_date, rule_id, status, phone, member_name, plan_name,
+       rule_name, message_body, message_type, exclusion_reason, error_message, dry_run
+     ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+  )
+  insert.run(
+    1,
+    "2027-01-02",
+    "sent",
+    "01011112222",
+    "김오전",
+    "오전정액",
+    "만기 3일 전 안내",
+    "김오전님 안녕하세요. 만기 안내 테스트",
+    "LMS",
+    null,
+    null,
+  )
+  insert.run(
+    2,
+    "2027-01-02",
+    "failed",
+    "01033334444",
+    "이야간",
+    "야간정액",
+    "만기 3일 전 안내",
+    null,
+    null,
+    "missing_template_value",
+    "필수 치환 값 누락: 계좌번호",
+  )
+  insert.run(
+    3,
+    "2027-01-02",
+    "excluded",
+    "01055556666",
+    "박제외",
+    "오전정액",
+    "만기 3일 전 안내",
+    null,
+    null,
+    "opt_out",
+    "개별 수신 제외",
+  )
+  insert.run(
+    1,
+    "2027-01-02",
+    "unknown",
+    "01011112222",
+    "김오전",
+    "오전정액",
+    "만기 3일 전 안내",
+    "김오전님 안녕하세요.",
+    "SMS",
+    null,
+    "알리고 응답을 확인하지 못했습니다. 자동 재발송하지 않습니다.",
+  )
+  db.close()
+}
+
+
+test("admin expiry sms screens render and stay usable", async ({ page, request }) => {
+  fs.mkdirSync(ARTIFACT_DIR, { recursive: true })
+  await seed(request)
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/admin/members", { waitUntil: "domcontentloaded" })
+  await expect(page.getByRole("heading", { name: "회원관리" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "만기 자동문자 설정" })).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "자동문자" })).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "members-pc-1440.png"),
+    fullPage: true,
+  })
+
+  await page.locator("table").getByRole("button", { name: "수정" }).first().click()
+  await expect(page.getByText("만기 안내 자동문자 수신")).toBeVisible()
+  await expect(page.getByText("최근 자동문자 발송일")).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "member-edit-pc-1440.png"),
+    fullPage: true,
+  })
+  await page.getByRole("button", { name: "취소" }).click()
+
+  await page.goto("/admin/members/expiry-sms", { waitUntil: "domcontentloaded" })
+  await expect(page.getByRole("heading", { name: "만기 자동문자 설정" })).toBeVisible()
+  await expect(page.getByText("자동 발송 OFF")).toBeVisible()
+  await page.getByLabel("실제 회원").selectOption({ index: 1 })
+  await page.getByRole("button", { name: "미리보기" }).click()
+  await expect(page.getByText("바이트")).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "settings-pc-1440.png"),
+    fullPage: true,
+  })
+
+  await page.getByPlaceholder("관리자 본인 번호").fill("01099998888")
+  await page.getByRole("button", { name: "테스트 발송" }).click()
+  await expect(page.getByRole("heading", { name: "테스트 문자 발송 확인" })).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "test-send-confirm-pc-1440.png"),
+    fullPage: true,
+  })
+  await page.getByRole("button", { name: "취소" }).click()
+
+  await page.goto("/admin/members/expiry-sms/planned", {
+    waitUntil: "domcontentloaded",
+  })
+  await expect(page.getByRole("heading", { name: "발송 예정" })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "김오전", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: /오늘/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /내일/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /향후 7일/ })).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "upcoming-pc-1440.png"),
+    fullPage: true,
+  })
+
+  seedHistoryRows()
+  await page.goto("/admin/members/expiry-sms/history", {
+    waitUntil: "domcontentloaded",
+  })
+  await expect(page.getByRole("heading", { name: "만기 자동문자 발송 내역" })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "성공", exact: true })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "실패", exact: true })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "제외", exact: true })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "확인 필요", exact: true })).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "history-pc-1440.png"),
+    fullPage: true,
+  })
+
+  await page.goto("/admin/sms/history", { waitUntil: "domcontentloaded" })
+  await page.getByRole("button", { name: "만기 자동문자" }).click()
+  await expect(page.getByRole("cell", { name: "김오전" }).first()).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "sms-history-expiry-filter-pc-1440.png"),
+    fullPage: true,
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/admin/members", { waitUntil: "domcontentloaded" })
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "members-mobile-390.png"),
+    fullPage: true,
+  })
+  await page.goto("/admin/members/expiry-sms", { waitUntil: "domcontentloaded" })
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "settings-mobile-390.png"),
+    fullPage: true,
+  })
+  await page.goto("/admin/members/expiry-sms/planned", {
+    waitUntil: "domcontentloaded",
+  })
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "upcoming-mobile-390.png"),
+    fullPage: true,
+  })
+})
+
+test("existing display pages still render", async ({ page }) => {
+  await page.goto("/store/monthly-ranking-display")
+  await expect(page.locator("body")).toBeVisible()
+  await page.goto("/store/monthly-ranking-display-2")
+  await expect(page.locator("body")).toBeVisible()
+  await page.goto("/admin/sms")
+  await expect(page.getByRole("heading", { name: "문자 발송" })).toBeVisible()
+  await page.goto("/admin/sms/compose")
+  await expect(page.locator("body")).toBeVisible()
+})

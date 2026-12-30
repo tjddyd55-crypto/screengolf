@@ -2331,6 +2331,50 @@
   padding: 0 10px;
 }
 
+.expirySmsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.expirySmsActions {
+  margin-top: 12px;
+}
+
+.expirySmsHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.expirySmsTable td,
+.expirySmsTable th {
+  white-space: nowrap;
+}
+
+.expirySmsTable td[data-label="내용"],
+.expirySmsTable td[data-label="미리보기"],
+.expirySmsTable td[data-label="사유"] {
+  white-space: normal;
+  min-width: 160px;
+}
+
+@media (max-width: 768px) {
+  .expirySmsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .expirySmsHeaderActions {
+    width: 100%;
+  }
+
+  .expirySmsHeaderActions .btn,
+  .expirySmsHeaderActions a {
+    flex: 1 1 140px;
+    text-align: center;
+  }
+}
+
 @media (max-width: 768px) {
   .sceneToolbar {
     flex-direction: column;

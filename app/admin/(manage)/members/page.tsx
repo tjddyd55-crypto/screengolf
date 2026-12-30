@@ -23,8 +23,14 @@ type Member = {
   expires_at: string | null
   memo: string | null
   is_active: boolean
+  expiry_sms_opt_out: boolean
   remaining_label: string
   remaining_status: "normal" | "warning" | "expired"
+  expiry_sms?: {
+    last_sent_at: string | null
+    next_scheduled_at: string | null
+    applied: boolean
+  }
 }
 
 type MemberForm = {
@@ -35,6 +41,7 @@ type MemberForm = {
   expires_at: string
   memo: string
   is_active: boolean
+  expiry_sms_opt_out: boolean
 }
 
 const EMPTY_FORM: MemberForm = {
@@ -45,6 +52,7 @@ const EMPTY_FORM: MemberForm = {
   expires_at: "",
   memo: "",
   is_active: true,
+  expiry_sms_opt_out: false,
 }
 
 function remainingClass(status: Member["remaining_status"]): string {
@@ -139,6 +147,7 @@ export default function AdminMembersPage() {
       expires_at: member.expires_at ?? "",
       memo: member.memo ?? "",
       is_active: member.is_active,
+      expiry_sms_opt_out: member.expiry_sms_opt_out,
     })
     setShowModal(true)
     setMessage("")
@@ -164,6 +173,7 @@ export default function AdminMembersPage() {
       expires_at: form.expires_at || null,
       memo: form.memo || null,
       is_active: form.is_active,
+      expiry_sms_opt_out: form.expiry_sms_opt_out,
     }
 
     try {
@@ -219,13 +229,33 @@ export default function AdminMembersPage() {
           </Link>
           <h2 className={styles.pageTitleInline}>회원관리</h2>
         </div>
-        <button
-          type="button"
-          className={`${styles.btn} ${styles.btnPrimary} ${styles.btnCompact}`}
-          onClick={openCreateModal}
-        >
-          + 회원 등록
-        </button>
+        <div className={styles.expirySmsHeaderActions}>
+          <Link
+            href="/admin/members/expiry-sms"
+            className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+          >
+            만기 자동문자 설정
+          </Link>
+          <Link
+            href="/admin/members/expiry-sms/planned"
+            className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+          >
+            발송 예정
+          </Link>
+          <Link
+            href="/admin/members/expiry-sms/history"
+            className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+          >
+            발송 내역
+          </Link>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnPrimary} ${styles.btnCompact}`}
+            onClick={openCreateModal}
+          >
+            + 회원 등록
+          </button>
+        </div>
       </div>
 
       {message ? (
@@ -277,6 +307,7 @@ export default function AdminMembersPage() {
               <th>요금제</th>
               <th>만기일</th>
               <th>남은일수</th>
+              <th>자동문자</th>
               <th>상태</th>
               <th>관리</th>
             </tr>
@@ -284,7 +315,7 @@ export default function AdminMembersPage() {
           <tbody>
             {members.length === 0 ? (
               <tr>
-                <td colSpan={8}>등록된 회원이 없습니다.</td>
+                <td colSpan={9}>등록된 회원이 없습니다.</td>
               </tr>
             ) : (
               members.map((member) => (
@@ -296,6 +327,13 @@ export default function AdminMembersPage() {
                   <td>{member.expires_at ?? "-"}</td>
                   <td className={remainingClass(member.remaining_status)}>
                     {member.remaining_label}
+                  </td>
+                  <td>
+                    {member.expiry_sms_opt_out
+                      ? "수신 제외"
+                      : member.expiry_sms?.applied
+                        ? "적용"
+                        : "미적용"}
                   </td>
                   <td>
                     <span
@@ -377,6 +415,14 @@ export default function AdminMembersPage() {
                     {member.remaining_label}
                   </span>
                 </div>
+                <p className={styles.formHint}>
+                  자동문자:{" "}
+                  {member.expiry_sms_opt_out
+                    ? "수신 제외"
+                    : member.expiry_sms?.applied
+                      ? "적용"
+                      : "미적용"}
+                </p>
                 <div className={styles.memberCardActions}>
                   <button
                     type="button"
@@ -482,6 +528,29 @@ export default function AdminMembersPage() {
                   />
                   활성
                 </label>
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.radioLabel}>
+                  <input
+                    type="checkbox"
+                    checked={!form.expiry_sms_opt_out}
+                    onChange={(e) =>
+                      setForm({ ...form, expiry_sms_opt_out: !e.target.checked })
+                    }
+                  />
+                  만기 안내 자동문자 수신
+                </label>
+                {editingId ? (
+                  <p className={styles.formHint}>
+                    최근 자동문자 발송일:{" "}
+                    {members.find((member) => member.id === editingId)?.expiry_sms
+                      ?.last_sent_at ?? "-"}
+                    <br />
+                    다음 발송 예정일:{" "}
+                    {members.find((member) => member.id === editingId)?.expiry_sms
+                      ?.next_scheduled_at ?? "-"}
+                  </p>
+                ) : null}
               </div>
               <div className={`${styles.buttonRow} ${styles.modalFooterActions}`}>
                 <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`}>

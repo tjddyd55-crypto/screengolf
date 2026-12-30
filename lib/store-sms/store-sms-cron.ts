@@ -1,3 +1,4 @@
+import { dispatchDueMemberExpirySms } from "@/lib/member-expiry-sms/dispatcher"
 import { dispatchDueStoreSmsCampaigns } from "@/lib/store-sms/store-sms-campaign-service"
 
 const INTERVAL_MS = 60 * 1000
@@ -13,6 +14,12 @@ async function tick(): Promise<void> {
       if (result.processedIds.length > 0) {
         console.log(
           `[store-sms-cron] processed=${result.processedIds.length} ids=${result.processedIds.join(",")}`,
+        )
+      }
+      const expiry = await dispatchDueMemberExpirySms()
+      if (expiry.processed > 0) {
+        console.log(
+          `[member-expiry-sms] processed=${expiry.processed} sent=${expiry.sent} failed=${expiry.failed} unknown=${expiry.unknown}`,
         )
       }
     } catch (error) {

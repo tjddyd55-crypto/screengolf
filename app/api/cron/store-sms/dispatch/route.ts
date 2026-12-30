@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { dispatchDueMemberExpirySms } from "@/lib/member-expiry-sms/dispatcher"
 import { dispatchDueStoreSmsCampaigns } from "@/lib/store-sms/store-sms-campaign-service"
 import { getStoreSmsEnv } from "@/lib/store-sms/store-sms-env"
 
@@ -29,10 +30,12 @@ export async function POST(request: Request) {
     }
 
     const result = await dispatchDueStoreSmsCampaigns()
+    const expiry = await dispatchDueMemberExpirySms()
     return NextResponse.json({
       success: true,
       processedIds: result.processedIds,
       processedCount: result.processedIds.length,
+      expirySms: expiry,
     })
   } catch (error) {
     console.error("[cron/store-sms/dispatch] failed:", error)

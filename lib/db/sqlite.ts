@@ -1,4 +1,5 @@
 import Database from "better-sqlite3"
+import { migrateMemberExpirySmsIfNeeded } from "@/lib/db/member-expiry-sms-schema"
 import { ensureDataDir, getStoreDbPath } from "@/lib/storage/data-paths"
 
 let db: Database.Database | null = null
@@ -553,6 +554,9 @@ function initializeSchema(database: Database.Database): void {
 
   // singleton seed 이후 Display Unit 이관 (idempotent)
   migrateDisplayUnitsIfNeeded(database)
+
+  // 정액회원 만기 자동문자 (추가형). PR #2 동호회 마이그레이션과 테이블명이 겹치지 않는다.
+  migrateMemberExpirySmsIfNeeded(database)
 }
 
 function migrateGoogleContactsIfNeeded(database: Database.Database): void {
