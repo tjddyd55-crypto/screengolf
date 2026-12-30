@@ -5,7 +5,17 @@ import Link from "next/link"
 import DisplayEnrollmentPanel, {
   type EnrollmentRow,
 } from "@/components/admin/DisplayEnrollmentPanel"
+import {
+  DISPLAY_MODE_LABELS,
+  type DisplayMode,
+} from "@/lib/admin/constants"
+import { formatStoredKst } from "@/lib/club-display/timezone"
 import styles from "../../admin.module.css"
+
+function displayModeLabel(mode: string | null): string {
+  if (!mode) return "-"
+  return DISPLAY_MODE_LABELS[mode as DisplayMode] ?? mode
+}
 
 type DeviceRow = {
   device_id: string
@@ -230,9 +240,9 @@ export default function AdminDisplayDevicesPage() {
               {device.unit_code} · {device.online ? "온라인" : "오프라인"}
               {device.reconnecting ? " · 재연결 중" : ""}
             </h3>
-            <p>현재 송출 화면: {device.mode ?? "-"}</p>
-            <p>마지막 서버 통신: {device.last_heartbeat_at}</p>
-            <p>마지막 데이터 갱신: {device.last_data_at ?? "-"}</p>
+            <p>현재 송출 화면: {displayModeLabel(device.mode)}</p>
+            <p>마지막 서버 통신: {formatStoredKst(device.last_heartbeat_at)} KST</p>
+            <p>마지막 데이터 갱신: {formatStoredKst(device.last_data_at)} KST</p>
             <p>{device.monitorPowerLabel}</p>
             {device.last_error ? <p>장애: {device.last_error}</p> : null}
             <div className={styles.buttonRow}>

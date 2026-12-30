@@ -25,7 +25,12 @@ import {
   formatStoredKst,
   getKstYearMonth,
 } from "@/lib/club-display/timezone"
-import { isClubDisplayMode } from "@/lib/admin/constants"
+import { DISPLAY_MODE_LABELS, isClubDisplayMode } from "@/lib/admin/constants"
+import {
+  buildClubHeartbeatPayload,
+  heartbeatPayloadContainsSecret,
+} from "@/lib/club-display/heartbeat-payload"
+import { enrollmentStatusLabel } from "@/lib/display/enrollment-status"
 import { evaluateBroadcastState } from "@/lib/display/broadcast-state"
 
 describe("club display modes", () => {
@@ -262,5 +267,41 @@ describe("stale cache window", () => {
     expect(isClubCacheStale(1_000, 20_000, 30_000)).toBe(false)
     expect(isClubCacheStale(1_000, 40_000, 30_000)).toBe(true)
     expect(isClubCacheStale(null, 20_000, 30_000)).toBe(true)
+  })
+})
+
+describe("club heartbeat payload", () => {
+  it("sends enrolled label and unit without device secrets", () => {
+    const payload = buildClubHeartbeatPayload({
+      deviceId: "device-public-id",
+      label: "입구 PC",
+      unit: "display-1",
+      screen: "display-1",
+      mode: "club_qr",
+      lastDataAt: "2026-12-30T03:00:00.000Z",
+      clientVersion: "club-display-1",
+    })
+    expect(payload).toEqual({
+      deviceId: "device-public-id",
+      label: "입구 PC",
+      unit: "display-1",
+      screen: "display-1",
+      mode: "club_qr",
+      lastDataAt: "2026-12-30T03:00:00.000Z",
+      clientVersion: "club-display-1",
+    })
+    expect(heartbeatPayloadContainsSecret(payload)).toBe(false)
+    expect(JSON.stringify(payload)).not.toMatch(/credential|secret|cookie|apiKey/i)
+  })
+})
+
+describe("admin Korean labels", () => {
+  it("shows enrollment and club modes in Korean", () => {
+    expect(enrollmentStatusLabel("pending")).toBe("대기")
+    expect(enrollmentStatusLabel("approved")).toBe("승인됨")
+    expect(enrollmentStatusLabel("revoked")).toBe("폐기됨")
+    expect(DISPLAY_MODE_LABELS.club_qr).toBe("동호회 QR 체크인")
+    expect(DISPLAY_MODE_LABELS.club_ranking).toBe("동호회 체크인 순위")
+    expect(DISPLAY_MODE_LABELS.club_rewards).toBe("동호회 상품 달성")
   })
 })

@@ -82,6 +82,8 @@ export type ClubHeartbeatCommand = {
 
 export type ClubHeartbeatPayload = {
   deviceId: string
+  label: string
+  unit: string
   screen: string
   mode: string
   lastDataAt: string | null

@@ -5,6 +5,7 @@ import {
   upsertDeviceHeartbeat,
 } from "@/lib/db/display-devices"
 import { postClubHeartbeat } from "@/lib/club-display/client"
+import { buildClubHeartbeatPayload } from "@/lib/club-display/heartbeat-payload"
 import {
   authenticateDisplayRequest,
   deviceCookieOptions,
@@ -51,13 +52,17 @@ export async function POST(request: Request) {
       reconnecting: Boolean(body.reconnecting),
     })
 
-    void postClubHeartbeat({
-      deviceId: device.id,
-      screen: body.screen ?? unitCode,
-      mode: body.mode ?? "unknown",
-      lastDataAt: body.lastDataAt ?? null,
-      clientVersion: body.clientVersion ?? "club-display-1",
-    })
+    void postClubHeartbeat(
+      buildClubHeartbeatPayload({
+        deviceId: device.id,
+        label: device.label,
+        unit: unitCode,
+        screen: body.screen ?? unitCode,
+        mode: body.mode ?? "unknown",
+        lastDataAt: body.lastDataAt ?? null,
+        clientVersion: body.clientVersion ?? "club-display-1",
+      }),
+    )
 
     const commands = listPendingDeviceCommands(device.id).map((command) => ({
       id: command.id,
