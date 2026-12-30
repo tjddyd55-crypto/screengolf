@@ -8,7 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SECRET_IN_TEXT = /postgres(?:ql)?:\/\/\S+/gi;
 
 function bin(name) {
-  return path.join(root, "node_modules", ".bin", name);
+  const entry = { prisma: "prisma/build/index.js", next: "next/dist/bin/next", tsx: "tsx/dist/cli.mjs" };
+  return path.join(root, "node_modules", entry[name]);
 }
 
 function publicText(value) {
@@ -63,7 +64,7 @@ async function runDemoSeed() {
   }
   console.log("[demo-seed] 데모 시드를 확인합니다.");
   try {
-    await run(bin("tsx"), ["prisma/seed.ts", "--if-empty"]);
+    await run(process.execPath, [bin("tsx"), "prisma/seed.ts", "--if-empty"]);
   } catch (error) {
     const message = error instanceof Error ? error.message : "알 수 없는 오류";
     console.error(`[demo-seed] 데모 시드가 실패했습니다. 서버는 계속 시작합니다. ${publicText(message)}`);
@@ -72,7 +73,7 @@ async function runDemoSeed() {
 
 function startServer() {
   const port = process.env.PORT || "3000";
-  const child = spawn(bin("next"), ["start", "-H", "0.0.0.0", "-p", port], {
+  const child = spawn(process.execPath, [bin("next"), "start", "-H", "0.0.0.0", "-p", port], {
     cwd: root,
     stdio: "inherit",
     env: process.env,
@@ -95,7 +96,7 @@ function startServer() {
 loadEnvFile();
 
 try {
-  await run(bin("prisma"), ["migrate", "deploy"]);
+  await run(process.execPath, [bin("prisma"), "migrate", "deploy"]);
   await run(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/sync-admin-environment.ts"]);
   await runDemoSeed();
   await startServer();

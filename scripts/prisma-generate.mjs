@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://build:build@127.0.0.1:5432/build";
 }
-const result = spawnSync(path.join(root, "node_modules", ".bin", "prisma"), ["generate"], {
+const result = spawnSync(process.execPath, [path.join(root, "node_modules", "prisma", "build", "index.js"), "generate"], {
   cwd: root,
   stdio: "inherit",
   env: process.env,
