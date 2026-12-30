@@ -324,4 +324,97 @@ describe("display device enrollment", () => {
       }),
     ).toThrow(/일치하지 않습니다/)
   })
+
+  it("lets enrollment resume after pending requests are deleted", async () => {
+    const api = await loadApi()
+    const first = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "delete-1",
+      clientKey: "ip-delete",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "delete-2",
+      clientKey: "ip-delete",
+    })
+    expect(() =>
+      api.startDeviceEnrollment({
+        unitCode: "display-1",
+        rateKey: "delete-3",
+        clientKey: "ip-delete",
+      }),
+    ).toThrow(/PENDING_CAP/)
+
+    api.deletePendingEnrollment(first.device.id)
+    const resumed = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "delete-4",
+      clientKey: "ip-delete",
+    })
+    expect(resumed.device.status).toBe("pending")
+    expect(
+      api.listEnrollmentAudit(10).some(
+        (row) =>
+          (row as { action: string }).action === "pending_delete" &&
+          (row as { device_id: string | null }).device_id === first.device.id,
+      ),
+    ).toBe(true)
+  })
+
+  it("deletes every pending request and records an audit row", async () => {
+    const api = await loadApi()
+    api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "purge-1",
+      clientKey: "ip-purge-a",
+    })
+    api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "purge-2",
+      clientKey: "ip-purge-b",
+    })
+    expect(api.deleteAllPendingEnrollments()).toBe(2)
+    expect(
+      api.listEnrolledDevices().filter((device) => device.status === "pending"),
+    ).toHaveLength(0)
+    expect(
+      api.listEnrollmentAudit(10).some(
+        (row) => (row as { action: string }).action === "pending_delete_all",
+      ),
+    ).toBe(true)
+
+    const resumed = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "purge-3",
+      clientKey: "ip-purge-c",
+    })
+    expect(resumed.pairingCode).toHaveLength(8)
+  })
+
+  it("claims the credential automatically after approval without a second code entry", async () => {
+    const api = await loadApi()
+    const started = api.startDeviceEnrollment({
+      unitCode: "display-1",
+      rateKey: "auto-claim",
+      clientKey: "ip-auto",
+    })
+    const waiting = api.claimApprovedCredential({
+      deviceId: started.device.id,
+      pairingCode: started.pairingCode,
+    })
+    expect(waiting.pending).toBe(true)
+
+    api.approveDeviceByPairingCode({
+      pairingCode: started.pairingCode,
+      unitCode: "display-1",
+    })
+    const claimed = api.claimApprovedCredential({
+      deviceId: started.device.id,
+      pairingCode: started.pairingCode,
+    })
+    expect(claimed.pending).toBeUndefined()
+    expect(api.authenticateDeviceCredential(claimed.credential)?.id).toBe(
+      started.device.id,
+    )
+  })
 })

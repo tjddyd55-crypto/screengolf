@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { requireAdminApi } from "@/lib/admin/require-admin"
 import {
+  deletePendingEnrollment,
   reenrollDevice,
   renameEnrolledDevice,
   revokeEnrolledDevice,
@@ -37,6 +38,10 @@ export async function POST(request: Request, context: RouteContext) {
         success: true,
         data: renameEnrolledDevice(id, body.label ?? ""),
       })
+    }
+    if (body.action === "delete") {
+      deletePendingEnrollment(id)
+      return NextResponse.json({ success: true, data: { id } })
     }
     if (body.action === "revoke") {
       return NextResponse.json({

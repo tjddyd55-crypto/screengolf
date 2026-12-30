@@ -28,6 +28,7 @@ type DisplayEnrollmentPanelProps = {
     label: string
   }) => Promise<void>
   onAction: (id: string, action: string, label?: string) => Promise<void>
+  onPurgePending: () => Promise<void>
 }
 
 export default function DisplayEnrollmentPanel({
@@ -35,6 +36,7 @@ export default function DisplayEnrollmentPanel({
   nowMs,
   onApprove,
   onAction,
+  onPurgePending,
 }: DisplayEnrollmentPanelProps) {
   const [pairingCode, setPairingCode] = useState("")
   const [unitCode, setUnitCode] = useState("display-1")
@@ -114,6 +116,19 @@ export default function DisplayEnrollmentPanel({
       </form>
 
       <h3>대기 중인 등록 요청</h3>
+      <p>
+        외부에서 열린 대기 요청이 많으면 입구 PC 등록이 막힐 수 있습니다. 필요하면
+        대기 요청을 삭제한 뒤 입구 PC가 새 코드를 받게 하세요.
+      </p>
+      <div className={styles.buttonRow} style={{ marginBottom: 12 }}>
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.btnDanger}`}
+          onClick={() => void onPurgePending()}
+        >
+          대기 요청 모두 삭제
+        </button>
+      </div>
       {pending.length === 0 ? (
         <p>대기 중인 등록 요청이 없습니다. 만료된 요청은 목록에서 사라집니다.</p>
       ) : (
@@ -130,9 +145,9 @@ export default function DisplayEnrollmentPanel({
               <button
                 type="button"
                 className={`${styles.btn} ${styles.btnDanger}`}
-                onClick={() => void onAction(device.id, "revoke")}
+                onClick={() => void onAction(device.id, "delete")}
               >
-                폐기
+                삭제
               </button>
             </div>
           </div>

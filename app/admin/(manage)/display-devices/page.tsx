@@ -118,6 +118,25 @@ export default function AdminDisplayDevicesPage() {
     await load()
   }
 
+  async function purgePending() {
+    const res = await fetch("/api/admin/display-enrollments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "purge_pending" }),
+    })
+    const json = (await res.json()) as {
+      success?: boolean
+      error?: string
+      data?: { deleted?: number }
+    }
+    if (!res.ok || !json.success) {
+      setError(json.error ?? "대기 요청을 삭제하지 못했습니다.")
+      return
+    }
+    setMessage(`대기 요청 ${json.data?.deleted ?? 0}건을 삭제했습니다.`)
+    await load()
+  }
+
   async function runAction(id: string, action: string, label?: string) {
     const res = await fetch(`/api/admin/display-enrollments/${id}`, {
       method: "POST",
@@ -132,7 +151,9 @@ export default function AdminDisplayDevicesPage() {
     setMessage(
       action === "reenroll"
         ? "기존 인증을 폐기했습니다. 입구 PC의 새 등록 코드를 입력해 다시 승인하세요."
-        : "기기 상태를 변경했습니다.",
+        : action === "delete"
+          ? "대기 요청을 삭제했습니다."
+          : "기기 상태를 변경했습니다.",
     )
     await load()
   }
@@ -196,6 +217,7 @@ export default function AdminDisplayDevicesPage() {
           nowMs={nowMs}
           onApprove={approveByCode}
           onAction={runAction}
+          onPurgePending={purgePending}
         />
       )}
 

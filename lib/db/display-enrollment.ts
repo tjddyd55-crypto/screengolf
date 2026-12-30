@@ -210,12 +210,11 @@ export function startDeviceEnrollment(input: {
   clientHint?: string
 }): { device: EnrolledDevice; pairingCode: string } {
   purgeExpiredPendingEnrollments()
+  const clientKey = input.clientKey?.trim() || input.rateKey
+  assertPendingCapacity(input.unitCode, clientKey)
   if (!consumePairingRate(input.rateKey)) {
     throw new Error("RATE_LIMITED")
   }
-
-  const clientKey = input.clientKey?.trim() || input.rateKey
-  assertPendingCapacity(input.unitCode, clientKey)
 
   const id = createDeviceId()
   const pairingCode = createPairingCode()
@@ -320,6 +319,34 @@ export function renameEnrolledDevice(id: string, label: string): EnrolledDevice 
     .run(trimmed, nowIso(), id)
   writeAudit(id, "rename", "admin", trimmed)
   return mapDevice(getDeviceRow(id)!)
+}
+
+export function deletePendingEnrollment(id: string): void {
+  const row = getDeviceRow(id)
+  if (!row) throw new Error("기기를 찾을 수 없습니다.")
+  if (row.status !== "pending") {
+    throw new Error("대기 중인 등록 요청만 삭제할 수 있습니다.")
+  }
+  getDb()
+    .prepare(
+      `DELETE FROM display_enrolled_devices WHERE id = ? AND status = 'pending'`,
+    )
+    .run(id)
+  writeAudit(id, "pending_delete", "admin")
+}
+
+export function deleteAllPendingEnrollments(): number {
+  purgeExpiredPendingEnrollments()
+  const pending = getDb()
+    .prepare(
+      `SELECT id FROM display_enrolled_devices WHERE status = 'pending'`,
+    )
+    .all() as Array<{ id: string }>
+  for (const row of pending) {
+    deletePendingEnrollment(row.id)
+  }
+  writeAudit(null, "pending_delete_all", "admin", String(pending.length))
+  return pending.length
 }
 
 export function revokeEnrolledDevice(id: string): EnrolledDevice {

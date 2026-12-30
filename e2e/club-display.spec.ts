@@ -88,6 +88,52 @@ test.describe("existing display URLs", () => {
     await saveShot(page, "pairing-screen-1920x1080.png")
   })
 
+  test("pending cap shows a Korean retry message and admin can clear it", async ({
+    page,
+    request,
+  }) => {
+    const login = await request.post("/api/admin/auth/login", {
+      data: { password: "e2e-admin-password" },
+    })
+    expect(login.ok()).toBeTruthy()
+    const purged = await request.post("/api/admin/display-enrollments", {
+      data: { action: "purge_pending" },
+    })
+    expect(purged.ok()).toBeTruthy()
+
+    for (let i = 0; i < 2; i += 1) {
+      const started = await request.post("/api/club-display/enroll/start", {
+        data: { unitCode: "display-1", label: `외부 ${i + 1}` },
+      })
+      expect(started.ok()).toBeTruthy()
+    }
+
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto(DISPLAY_1)
+    await expect(page.getByTestId("pairing-blocked-message")).toContainText(
+      "등록 요청이 많습니다",
+      { timeout: 20_000 },
+    )
+    await expect(page.getByText("--------")).toHaveCount(0)
+    await saveShot(page, "pairing-cap-blocked-1920x1080.png")
+
+    await page.goto("/admin/display-devices")
+    await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
+    await page.getByRole("button", { name: "확인" }).click()
+    await expect(page.getByRole("button", { name: "대기 요청 모두 삭제" })).toBeVisible({
+      timeout: 20_000,
+    })
+    await page.getByRole("button", { name: "대기 요청 모두 삭제" }).click()
+    await expect(page.getByText("대기 중인 등록 요청이 없습니다")).toBeVisible({
+      timeout: 20_000,
+    })
+
+    await page.goto(DISPLAY_1)
+    await expect(page.getByTestId("pairing-code")).toHaveText(/^[A-Z0-9]{8}$/, {
+      timeout: 20_000,
+    })
+  })
+
   test("approved device can show club_qr and revoked device loses it", async ({
     page,
     request,
@@ -136,6 +182,11 @@ test.describe("existing display URLs", () => {
     await page.getByRole("button", { name: "코드로 승인" }).click()
     await expect(page.getByText("승인됨")).toBeVisible({ timeout: 20_000 })
     await saveShot(page, "admin-devices-approved-1920x1080.png")
+
+    await page.goto(DISPLAY_1)
+    await expect(page.getByText("방문하셨다면 QR 체크인!")).toBeVisible({
+      timeout: 20_000,
+    })
 
     for (const size of [
       { width: 1366, height: 768 },

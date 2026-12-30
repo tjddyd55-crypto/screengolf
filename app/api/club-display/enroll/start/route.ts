@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { startDeviceEnrollment } from "@/lib/db/display-enrollment"
 import { shortenClientHint } from "@/lib/display/device-crypto"
+import { PENDING_CAP_USER_MESSAGE } from "@/lib/display/pairing-messages"
 
 export const dynamic = "force-dynamic"
 
@@ -42,9 +43,23 @@ export async function POST(request: Request) {
     )
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
-    if (message === "RATE_LIMITED" || message === "PENDING_CAP") {
+    if (message === "PENDING_CAP") {
       return NextResponse.json(
-        { success: false, error: "등록 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요." },
+        {
+          success: false,
+          error: PENDING_CAP_USER_MESSAGE,
+          code: "PENDING_CAP",
+        },
+        { status: 429 },
+      )
+    }
+    if (message === "RATE_LIMITED") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: PENDING_CAP_USER_MESSAGE,
+          code: "RATE_LIMITED",
+        },
         { status: 429 },
       )
     }

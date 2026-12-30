@@ -15,6 +15,7 @@ import {
   type EventCursorState,
   type QueuedDisplayEvent,
 } from "@/lib/club-display/events"
+import { PENDING_CAP_USER_MESSAGE } from "@/lib/display/pairing-messages"
 
 const CLIENT_VERSION = "club-display-1"
 const QR_POLL_MS = 5000
@@ -145,18 +146,22 @@ export function useClubDisplayRuntime(input: {
     if (pairingRef.current) return
     const stored = window.sessionStorage.getItem("display-pairing")
     if (stored) {
-      const parsed = JSON.parse(stored) as {
-        deviceId: string
-        pairingCode: string
-        label: string
+      try {
+        const parsed = JSON.parse(stored) as {
+          deviceId: string
+          pairingCode: string
+          label: string
+        }
+        pairingRef.current = {
+          deviceId: parsed.deviceId,
+          pairingCode: parsed.pairingCode,
+        }
+        setPairingCode(parsed.pairingCode)
+        setPairingLabel(parsed.label)
+        return
+      } catch {
+        window.sessionStorage.removeItem("display-pairing")
       }
-      pairingRef.current = {
-        deviceId: parsed.deviceId,
-        pairingCode: parsed.pairingCode,
-      }
-      setPairingCode(parsed.pairingCode)
-      setPairingLabel(parsed.label)
-      return
     }
     try {
       const res = await fetch("/api/club-display/enroll/start", {
@@ -171,10 +176,21 @@ export function useClubDisplayRuntime(input: {
       const json = (await res.json()) as {
         success?: boolean
         error?: string
+        code?: string
         data?: { deviceId: string; pairingCode: string; label: string }
       }
       if (!res.ok || !json.data) {
-        setPairingError(json.error ?? "등록을 시작하지 못했습니다.")
+        const blocked =
+          json.code === "PENDING_CAP" ||
+          json.code === "RATE_LIMITED" ||
+          res.status === 429
+        setPairingCode(null)
+        setPairingStatus(blocked ? "등록 요청 대기" : "등록 재시도")
+        setPairingError(
+          blocked
+            ? PENDING_CAP_USER_MESSAGE
+            : (json.error ?? "등록을 시작하지 못했습니다."),
+        )
         return
       }
       pairingRef.current = {

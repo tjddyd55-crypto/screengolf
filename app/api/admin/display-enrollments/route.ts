@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { requireAdminApi } from "@/lib/admin/require-admin"
 import {
   approveDeviceByPairingCode,
+  deleteAllPendingEnrollments,
   listEnrolledDevices,
   listEnrollmentAudit,
 } from "@/lib/db/display-enrollment"
@@ -35,9 +36,14 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as {
+      action?: string
       pairingCode?: string
       unitCode?: string
       label?: string
+    }
+    if (body.action === "purge_pending") {
+      const deleted = deleteAllPendingEnrollments()
+      return NextResponse.json({ success: true, data: { deleted } })
     }
     const unitCode = body.unitCode?.trim()
     if (!body.pairingCode || !unitCode) {
