@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { unstable_cache } from "next/cache"
 import axios from "axios"
 import { formatHandicap } from "@/lib/format-handicap"
 
@@ -9,7 +10,7 @@ type RankingItem = {
   userNo?: string
 }
 
-export const revalidate = 1800
+export const dynamic = "force-dynamic"
 
 const TARGET_URL = "https://store.sggolf.com/808/main"
 
@@ -24,9 +25,9 @@ type StoreResponse = {
   shopUserRankingList?: StoreRankingSource[]
 }
 
-export async function GET() {
-  try {
+const readRanking = unstable_cache(async () => {
     const { data: rawData } = await axios.get<string>(TARGET_URL, {
+      timeout: 8000,
       headers: {
         "User-Agent": "Mozilla/5.0",
       },
@@ -46,12 +47,17 @@ export async function GET() {
         userNo: item.userNo,
       }))
 
-    return NextResponse.json({
-      success: true,
-      data: top100,
-    })
-  } catch (error) {
-    console.error("[store-ranking] failed to fetch ranking", error)
+    return top100
+}, ["store-ranking-808"], { revalidate: 1800 })
+
+export async function GET() {
+  if (process.env.APP_ENV === "test" || process.env.DISABLE_STORE_RANKING_FETCH === "1") {
+    return NextResponse.json({ success: false, data: [] })
+  }
+  try {
+    return NextResponse.json({ success: true, data: await readRanking() })
+  } catch {
+    console.error("[store-ranking] failed to fetch ranking")
 
     return NextResponse.json({
       success: false,
