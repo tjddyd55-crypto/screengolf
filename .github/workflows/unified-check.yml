@@ -1,0 +1,45 @@
+name: Unified store verification
+on:
+  push:
+    branches: [feat/unified-store]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ilsan
+          POSTGRES_PASSWORD: ilsan
+          POSTGRES_DB: ilsan_gaja_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ilsan" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ilsan:ilsan@localhost:5432/ilsan_gaja_test
+      APP_ENV: test
+      AUTH_SECRET: local-ci-only-not-an-operational-secret
+      APP_URL: http://localhost:3000
+      ENABLE_STORE_DISPATCH: '0'
+      STORE_SMS_ENABLED: 'false'
+      STORE_SMS_DRY_RUN: 'true'
+      SMS_MODE: test
+      ALIGO_TEST_MODE: Y
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run db:deploy
+      - run: npm run typecheck
+      - run: npm test
+        if: success() || failure()
+      - run: npm run test:membership
+        if: success() || failure()
+      - run: npm run build
+        if: success() || failure()
