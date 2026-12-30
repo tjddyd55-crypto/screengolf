@@ -29,8 +29,16 @@ for (const token of ["DryRun", "monitorOrder", "kiosk", "Mutex", "AllScreens"]) 
 }
 
 const config = JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8"))
-if (!config.monitor1Path || !config.monitor2Path) {
-  console.error("config.json missing monitor paths")
+if (config.displayBaseUrl !== "https://screengolf-production.up.railway.app") {
+  console.error("config.json must default to the production display base URL")
+  failed = true
+}
+if (config.monitor1Path !== "/store/monthly-ranking-display") {
+  console.error("monitor 1 must open the existing display-1 URL")
+  failed = true
+}
+if (config.monitor2Path !== "/store/monthly-ranking-display-2") {
+  console.error("monitor 2 must open the existing display-2 URL")
   failed = true
 }
 

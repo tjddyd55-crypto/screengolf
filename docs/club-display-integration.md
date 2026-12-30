@@ -43,7 +43,12 @@ B 공개 프록시:
 
 - `ranking`은 기존 월간 골프 랭킹이다.
 - `club_ranking`은 동호회 체크인 순위이다.
-- 기존 URL `/store/monthly-ranking-display`, `/store/monthly-ranking-display-2`, `/store/display/[unitCode]`는 유지한다.
+- 입구 PC는 기존 주소만 연다.
+  - display-1: `/store/monthly-ranking-display`
+  - display-2: `/store/monthly-ranking-display-2`
+- 관리자가 `club_qr` Scene을 display-1에 적용하면 같은 display-1 주소에 QR이 나온다.
+- 관리자가 display-2 자동 순환을 켜면 같은 display-2 주소에서 순환한다.
+- 새 전광판 URL을 매장 PC가 열 필요는 없다.
 - 마이그레이션은 CHECK 제약 확장과 신규 테이블 추가만 수행하며, 현재 송출 Scene은 바꾸지 않는다.
 
 ## 환경변수 이름

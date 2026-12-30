@@ -1,51 +1,59 @@
-# 입구 PC 듀얼 모니터 실행 도구
+# 입구 PC 전광판 실행 안내
 
-이 도구는 Windows 입구 PC에서 전광판 창을 띄우는 실행 도구입니다.
-스크립트는 전원 옵션, BIOS, 자동 로그인 같은 시스템 설정을 바꾸지 않습니다.
+지금 매장에서는 입구 PC 브라우저로 전광판 주소 두 개를 열고, 각 모니터에서 전체 화면으로 띄웁니다.
+화면 내용은 관리자 Scene 설정에서 바꿉니다. 이 도구는 그 수작업을 그대로 자동으로 반복합니다.
 
-## 구성
+새 주소를 열 필요는 없습니다.
 
-- `config.json`: 전광판 주소, 모니터 순서, 브라우저
-- `Start-EntranceDisplays.ps1`: 모니터 감지 후 화면 실행, 중복 실행 방지, 감시 재실행
-- `Register-Autostart.ps1`: 로그인 시 자동 실행 등록
-- `Unregister-Autostart.ps1`: 자동 실행 해제
+## PC가 여는 주소
 
-## 설치
+기본 주소는 `config.json`의 `displayBaseUrl`입니다. 기본값은 운영 주소입니다.
 
-1. 이 폴더를 입구 PC의 고정 경로에 복사합니다. 예: `C:\GajaEntrance`
-2. `config.json`의 `displayBaseUrl`을 실제 전광판 주소로 확인합니다.
+- 모니터 1 (display-1): `https://screengolf-production.up.railway.app/store/monthly-ranking-display`
+- 모니터 2 (display-2): `https://screengolf-production.up.railway.app/store/monthly-ranking-display-2`
+
+관리자에서 모니터 1을 QR 화면으로, 모니터 2를 자동 순환으로 바꿔도 PC는 위 두 주소만 계속 열어 두면 됩니다.
+
+## 수동으로 켜는 방법
+
+런처가 없어도 지금처럼 하면 됩니다.
+
+1. 브라우저에서 모니터 1 주소를 엽니다.
+2. 창을 1번 모니터로 옮긴 뒤 `F11`을 눌러 전체 화면으로 만듭니다.
+3. 새 창에서 모니터 2 주소를 엽니다.
+4. 창을 2번 모니터로 옮긴 뒤 `F11`을 눌러 전체 화면으로 만듭니다.
+
+## 런처로 켜는 방법
+
+1. 이 폴더를 입구 PC에 복사합니다. 예: `C:\GajaEntrance`
+2. `config.json`의 `displayBaseUrl`이 운영 주소인지 확인합니다.
 3. 모니터 좌우가 바뀌면 `monitorOrder`를 `right-to-left`로 바꿉니다.
-4. 동작만 확인:
+4. 동작만 확인합니다.
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-EntranceDisplays.ps1 -DryRun
    ```
-5. 실제 실행:
+5. 실제로 두 모니터에 전체 화면으로 띄웁니다.
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-EntranceDisplays.ps1 -Watch
    ```
-6. 로그인 자동 실행 등록:
+6. Windows 로그인 때 자동으로 켜지게 하려면 아래를 실행합니다.
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\Register-Autostart.ps1
    ```
 
-## 운영 기본값
+자동 실행을 끄려면 `Unregister-Autostart.ps1`을 실행합니다.
 
-- 모니터 1: `/store/monthly-ranking-display` (QR 화면은 관리자가 Scene을 적용한 뒤 표시)
-- 모니터 2: `/store/monthly-ranking-display-2`
+## 창이 꺼졌을 때
 
-기존 URL은 그대로 유지됩니다. 운영 송출 내용은 전광판 관리자에서 바꿉니다.
+- `-Watch`로 실행 중이면 꺼진 창을 다시 엽니다.
+- 바로 다시 켜려면 `Start-EntranceDisplays.ps1 -Watch`를 다시 실행합니다.
+- 급하면 위의 수동 방법으로 두 주소를 열고 `F11`을 누르면 됩니다.
 
-## 복구
+## 이 도구가 바꾸지 않는 것
 
-1. 창이 꺼지면 `-Watch`가 다시 실행합니다.
-2. 수동 재실행: `Start-EntranceDisplays.ps1 -Watch`
-3. 자동 실행 해제: `Unregister-Autostart.ps1`
+전원 옵션, BIOS, 자동 로그인은 바꾸지 않습니다. 아래는 매장에서 직접 확인할 안내입니다.
 
-## Windows / BIOS 안내 (직접 변경하지 않음)
-
-아래는 매장에서 담당자가 확인할 안내입니다. 이 도구는 해당 설정을 적용하지 않습니다.
-
-- Windows 절전/화면 끄기를 사용 안 함으로 둘지 검토
-- 정전 후 자동 부팅이 필요하면 BIOS의 Restore on AC Power Loss 항목 확인
-- 듀얼 모니터를 "확장"으로 두고, 복제 모드는 사용하지 않음
+- Windows 절전 모드와 화면 끄기를 사용하지 않을지 검토
+- 정전 후 자동으로 켜져야 하면 BIOS의 Restore on AC Power Loss 확인
+- 듀얼 모니터는 복제가 아니라 확장으로 사용
 - 각 방 PC 자동 종료 프로그램과는 별개로 유지
