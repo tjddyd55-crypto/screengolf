@@ -20,6 +20,9 @@ export const DIRECT_MIGRATION_SCENE_NAMES: Record<DisplayMode, string> = {
   notice: "기존 공지 화면",
   media_full: "기존 가로 화면",
   media_split: "기존 2분할 화면",
+  club_qr: "기존 QR 체크인 화면",
+  club_ranking: "기존 동호회 순위 화면",
+  club_rewards: "기존 동호회 상품 화면",
 }
 
 let markerTableReady = false
@@ -101,7 +104,14 @@ function probeMediaSplit(
 export function isMigratableDirectSettings(settings: DisplaySettings): boolean {
   if (settings.current_scene_id != null) return false
 
-  if (settings.mode === "ranking") return true
+  if (
+    settings.mode === "ranking" ||
+    settings.mode === "club_qr" ||
+    settings.mode === "club_ranking" ||
+    settings.mode === "club_rewards"
+  ) {
+    return true
+  }
   if (settings.mode === "notice") {
     return probeNotice(settings.active_notice_id)
   }

@@ -10,6 +10,9 @@ const NAV_ITEMS: Array<{ href: string; label: string }> = [
   { href: "/admin/display-units", label: "전광판 관리" },
   { href: "/admin/display-scenes/display-1", label: "전광판 1 Scene" },
   { href: "/admin/display-scenes/display-2", label: "전광판 2 Scene" },
+  { href: "/admin/display-rotation/display-1", label: "전광판 1 순환" },
+  { href: "/admin/display-rotation/display-2", label: "전광판 2 순환" },
+  { href: "/admin/display-devices", label: "전광판 장비 상태" },
   { href: "/admin/google-contacts", label: "고객 연락처" },
   { href: "/admin/members", label: "회원관리" },
   { href: "/admin/sms", label: "문자 발송" },
@@ -34,6 +37,8 @@ function resolvePageTitle(pathname: string): string {
     return "문자 발송"
   }
   if (pathname.startsWith("/admin/display-scenes/")) return "Scene 관리"
+  if (pathname.startsWith("/admin/display-rotation/")) return "자동 순환"
+  if (pathname.startsWith("/admin/display-devices")) return "전광판 장비 상태"
   if (pathname.startsWith("/admin/display/")) return "Scene 관리"
   if (pathname.startsWith("/admin/display-units")) return "전광판 관리"
   if (pathname.startsWith("/admin/google-contacts")) return "고객 연락처"

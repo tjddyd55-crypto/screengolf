@@ -54,7 +54,13 @@ function mapScene(row: SceneRow): DisplayScene {
 function buildSummary(scene: DisplayScene): string {
   switch (scene.mode) {
     case "ranking":
-      return "월간 랭킹 화면"
+      return "월간 골프 랭킹 화면"
+    case "club_qr":
+      return "동호회 QR 체크인 화면"
+    case "club_ranking":
+      return "동호회 체크인 순위 화면"
+    case "club_rewards":
+      return "동호회 상품 달성 화면"
     case "notice": {
       if (!scene.notice_id) return "공지 미설정"
       const notice = getNoticeById(scene.notice_id)
@@ -90,7 +96,14 @@ export function validateSceneConfig(input: {
     throw new Error("유효하지 않은 mode입니다.")
   }
 
-  if (input.mode === "ranking") return
+  if (
+    input.mode === "ranking" ||
+    input.mode === "club_qr" ||
+    input.mode === "club_ranking" ||
+    input.mode === "club_rewards"
+  ) {
+    return
+  }
 
   if (input.mode === "notice") {
     if (!input.notice_id) {
@@ -371,6 +384,14 @@ export function applyDisplayScene(id: number): DisplayScene {
   }
 
   validateSceneConfig(scene)
+
+  getDb()
+    .prepare(
+      `UPDATE display_rotation_settings
+       SET enabled = 0, updated_at = datetime('now')
+       WHERE display_unit_id = ?`,
+    )
+    .run(scene.display_unit_id)
 
   getDb()
     .prepare(

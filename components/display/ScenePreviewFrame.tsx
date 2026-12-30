@@ -19,7 +19,14 @@ export type PreviewAsset = {
 }
 
 type ScenePreviewFrameProps = {
-  mode: "ranking" | "notice" | "media_full" | "media_split"
+  mode:
+    | "ranking"
+    | "notice"
+    | "media_full"
+    | "media_split"
+    | "club_qr"
+    | "club_ranking"
+    | "club_rewards"
   fullAsset?: PreviewAsset | null
   leftAsset?: PreviewAsset | null
   rightAsset?: PreviewAsset | null
@@ -59,7 +66,27 @@ export default function ScenePreviewFrame({
       {mode === "ranking" ? (
         <div className={styles.placeholder}>
           <span>🏆</span>
-          <span>월간 랭킹 화면</span>
+          <span>월간 골프 랭킹 화면</span>
+        </div>
+      ) : null}
+
+      {mode === "club_qr" ? (
+        <div className={styles.placeholder}>
+          <span>동호회 QR 체크인</span>
+          <span className={styles.placeholderSub}>입구 QR 전용 화면</span>
+        </div>
+      ) : null}
+
+      {mode === "club_ranking" ? (
+        <div className={styles.placeholder}>
+          <span>동호회 체크인 순위</span>
+          <span className={styles.placeholderSub}>월간 골프 랭킹과 별도</span>
+        </div>
+      ) : null}
+
+      {mode === "club_rewards" ? (
+        <div className={styles.placeholder}>
+          <span>동호회 상품 달성</span>
         </div>
       ) : null}
 

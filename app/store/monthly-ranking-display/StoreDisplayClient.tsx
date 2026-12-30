@@ -7,6 +7,15 @@ import type { DisplayStatePayload } from "@/lib/display/types"
 import NoticeDisplay from "./NoticeDisplay"
 import MediaFullDisplay from "@/components/display/MediaFullDisplay"
 import MediaSplitDisplay from "@/components/display/MediaSplitDisplay"
+import ClubQrDisplay from "@/components/display/club/ClubQrDisplay"
+import ClubRankingDisplay from "@/components/display/club/ClubRankingDisplay"
+import ClubRewardsDisplay from "@/components/display/club/ClubRewardsDisplay"
+import ClubEventOverlay from "@/components/display/club/ClubEventOverlay"
+import ClubQrPairingScreen from "@/components/display/club/ClubQrPairingScreen"
+import { useClubDisplayRuntime } from "@/components/display/club/useClubDisplayRuntime"
+import { resolveRotationIndex } from "@/lib/club-display/rotation"
+import type { DisplayRotationPayload } from "@/lib/display/types"
+import { isClubDisplayMode } from "@/lib/admin/constants"
 
 type RankedPlayer = {
   rank: number
@@ -34,6 +43,7 @@ type DisplayStateResponse = DisplayStatePayload & {
   success: boolean
   broadcastStatus?: "BROADCASTING" | "WAITING"
   hasRenderableContent?: boolean
+  rotation?: DisplayRotationPayload | null
 }
 
 const TOP_CARD_COLORS = ["#FFD700", "#C0C0C0", "#CD7F32", "#3b82f6", "#22c55e"]
@@ -84,10 +94,12 @@ function buildColumns(players: RankedPlayer[]): RankedPlayer[][] {
 type StoreDisplayClientProps = {
   /** 기본값: Unit1 호환 `/api/display-state` */
   stateApiPath?: string
+  unitCode?: string
 }
 
 export default function StoreDisplayClient({
   stateApiPath = "/api/display-state",
+  unitCode = "display-1",
 }: StoreDisplayClientProps) {
   const [displayState, setDisplayState] = useState<DisplayStateResponse>({
     success: true,
@@ -96,6 +108,7 @@ export default function StoreDisplayClient({
   const [lastMonth, setLastMonth] = useState<LastMonthResponse | null>(null)
   const [currentMonth, setCurrentMonth] =
     useState<CurrentMonthResponse | null>(null)
+  const [rotationTick, setRotationTick] = useState(0)
   const now = useCurrentTime()
 
   const fetchDisplayState = useCallback(async () => {
@@ -127,23 +140,110 @@ export default function StoreDisplayClient({
     }
   }, [])
 
-  useEffect(() => {
-    fetchDisplayState()
-    const id = window.setInterval(fetchDisplayState, 30000)
-    return () => window.clearInterval(id)
-  }, [fetchDisplayState])
+  const rotation = displayState.rotation
+  const emergencyNoticeActive = Boolean(rotation?.emergencyNotice)
+  const rotationActive = Boolean(
+    !emergencyNoticeActive && rotation?.enabled && rotation.items.length > 0,
+  )
+  const rotationView = rotationActive
+    ? resolveRotationIndex({
+        items: rotation!.items.map((item, index) => ({
+          sceneId: item.sceneId,
+          enabled: true,
+          durationSec: item.durationSec,
+          sortOrder: index + 1,
+        })),
+        startedAtMs: Date.parse(rotation!.startedAt) || 0,
+        nowMs: now?.getTime() ?? 0,
+        loop: rotation!.loop,
+      })
+    : null
+  const activeState =
+    rotationActive && rotationView?.item
+      ? rotation!.items[rotationView.index]?.state ?? displayState
+      : displayState
+  const activeMode = activeState.mode
+  const clubRuntime = useClubDisplayRuntime({
+    unitCode,
+    mode: activeMode,
+    enabled: isClubDisplayMode(activeMode),
+  })
 
   useEffect(() => {
-    if (displayState.mode !== "ranking") return
+    fetchDisplayState()
+    const pollMs = rotationActive || isClubDisplayMode(displayState.mode) ? 4000 : 30000
+    const id = window.setInterval(fetchDisplayState, pollMs)
+    return () => window.clearInterval(id)
+  }, [fetchDisplayState, rotationActive, displayState.mode])
+
+  useEffect(() => {
+    if (!rotationActive) return
+    const id = window.setInterval(() => {
+      setRotationTick((value) => value + 1)
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [rotationActive])
+
+  useEffect(() => {
+    if (activeMode !== "ranking") return
 
     fetchRankingData()
     const id = window.setInterval(fetchRankingData, 30000)
     return () => window.clearInterval(id)
-  }, [displayState.mode, fetchRankingData])
+  }, [activeMode, fetchRankingData])
+
+  void rotationTick
+
+  if (activeMode === "club_qr") {
+    if (clubRuntime.pairingRequired) {
+      return (
+        <ClubQrPairingScreen
+          pairingCode={clubRuntime.pairingCode}
+          label={clubRuntime.pairingLabel}
+          status={clubRuntime.pairingStatus}
+          error={clubRuntime.pairingError}
+        />
+      )
+    }
+    return (
+      <ClubQrDisplay
+        qr={clubRuntime.qr}
+        stale={clubRuntime.stale}
+        now={now}
+        refreshFailed={clubRuntime.qrRefreshFailed}
+      />
+    )
+  }
+
+  if (activeMode === "club_ranking") {
+    return (
+      <>
+        <ClubRankingDisplay
+          ranking={clubRuntime.ranking}
+          stale={clubRuntime.stale}
+          now={now}
+        />
+        <ClubEventOverlay event={clubRuntime.overlay} />
+      </>
+    )
+  }
+
+  if (activeMode === "club_rewards") {
+    return (
+      <>
+        <ClubRewardsDisplay
+          rewards={clubRuntime.rewards}
+          stale={clubRuntime.stale}
+          now={now}
+        />
+        <ClubEventOverlay event={clubRuntime.overlay} />
+      </>
+    )
+  }
 
   if (
-    displayState.mode === "off" ||
-    displayState.broadcastStatus === "WAITING"
+    activeState.mode === "off" ||
+    activeState.broadcastStatus === "WAITING"
   ) {
     return (
       <div
@@ -166,28 +266,28 @@ export default function StoreDisplayClient({
     )
   }
 
-  if (displayState.mode === "notice" && "notice" in displayState) {
+  if (activeState.mode === "notice" && "notice" in activeState) {
     return (
       <NoticeDisplay
-        title={displayState.notice.title}
-        body={displayState.notice.body}
-        theme={displayState.notice.theme as NoticeTheme}
+        title={activeState.notice.title}
+        body={activeState.notice.body}
+        theme={activeState.notice.theme as NoticeTheme}
         now={now}
       />
     )
   }
 
-  if (displayState.mode === "media_full" && "media" in displayState) {
-    return <MediaFullDisplay media={displayState.media} />
+  if (activeState.mode === "media_full" && "media" in activeState) {
+    return <MediaFullDisplay media={activeState.media} />
   }
 
   if (
-    displayState.mode === "media_split" &&
-    "left" in displayState &&
-    "right" in displayState
+    activeState.mode === "media_split" &&
+    "left" in activeState &&
+    "right" in activeState
   ) {
     return (
-      <MediaSplitDisplay left={displayState.left} right={displayState.right} />
+      <MediaSplitDisplay left={activeState.left} right={activeState.right} />
     )
   }
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { resolveDisplayState } from "@/lib/display/resolve-display-state"
+import { resolveDisplayStateWithRotation } from "@/lib/display/resolve-rotation-state"
 import type { DisplayStatePayload } from "@/lib/display/types"
 
 export const dynamic = "force-dynamic"
@@ -19,11 +19,12 @@ function withBroadcastMeta(state: DisplayStatePayload) {
 
 export async function GET() {
   try {
-    const state = resolveDisplayState()
+    const { state, rotation } = resolveDisplayStateWithRotation()
     return NextResponse.json({
       success: true,
       ...state,
       ...withBroadcastMeta(state),
+      rotation,
     })
   } catch (error) {
     console.error("[display-state] GET failed:", error)

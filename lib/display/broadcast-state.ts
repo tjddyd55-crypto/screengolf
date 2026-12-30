@@ -53,7 +53,12 @@ function contentRenderableForMode(
   mode: DisplayMode,
   probe: BroadcastContentProbe,
 ): { ok: boolean; reason: DisplayBroadcastReason } {
-  if (mode === "ranking") {
+  if (
+    mode === "ranking" ||
+    mode === "club_qr" ||
+    mode === "club_ranking" ||
+    mode === "club_rewards"
+  ) {
     return { ok: true, reason: "ACTIVE_SCENE" }
   }
   if (mode === "notice") {

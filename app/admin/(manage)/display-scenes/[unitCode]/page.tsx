@@ -731,6 +731,18 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
           >
             전광판 보기
           </Link>
+          <Link
+            href={`/admin/display-rotation/${encodeURIComponent(unitCode)}`}
+            className={`${styles.btn} ${styles.btnSecondary}`}
+          >
+            자동 순환
+          </Link>
+          <Link
+            href="/admin/display-devices"
+            className={`${styles.btn} ${styles.btnSecondary}`}
+          >
+            장비 상태
+          </Link>
           <button
             type="button"
             className={`${styles.btn} ${styles.btnPrimary}`}
@@ -928,10 +940,13 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
                     setForm({ ...form, mode: e.target.value as DisplayMode })
                   }
                 >
-                  <option value="ranking">랭킹 화면</option>
+                  <option value="ranking">월간 골프 랭킹</option>
                   <option value="notice">공지사항</option>
                   <option value="media_full">가로 전체 화면</option>
                   <option value="media_split">세로 2분할 화면</option>
+                  <option value="club_qr">동호회 QR 체크인</option>
+                  <option value="club_ranking">동호회 체크인 순위</option>
+                  <option value="club_rewards">동호회 상품 달성</option>
                 </select>
               </div>
 
