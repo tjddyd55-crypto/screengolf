@@ -19,8 +19,20 @@ type Campaign = {
   status: string
 }
 
+type ExpiryLog = {
+  id: number
+  created_at: string
+  member_name: string | null
+  phone: string | null
+  rule_name: string | null
+  status: string
+  message_type: string | null
+}
+
 export default function AdminSmsHistoryPage() {
   const [rows, setRows] = useState<Campaign[]>([])
+  const [expiryRows, setExpiryRows] = useState<ExpiryLog[]>([])
+  const [source, setSource] = useState<"campaign" | "expiry">("campaign")
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -34,6 +46,13 @@ export default function AdminSmsHistoryPage() {
         setRows(json.data ?? [])
       })
       .catch(() => setError("이력 조회 실패"))
+
+    fetch("/api/admin/member-expiry-sms/history")
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success) setExpiryRows(json.data ?? [])
+      })
+      .catch(() => undefined)
   }, [])
 
   return (
@@ -43,9 +62,68 @@ export default function AdminSmsHistoryPage() {
       </Link>
       <SmsSubNav active="/admin/sms/history" />
       <h2 className={styles.pageTitle}>발송 이력</h2>
+      <div className={styles.buttonRow} style={{ marginBottom: 16 }}>
+        <button
+          type="button"
+          className={`${styles.btn} ${source === "campaign" ? styles.btnPrimary : styles.btnSecondary}`}
+          onClick={() => setSource("campaign")}
+        >
+          일반/예약/단체문자
+        </button>
+        <button
+          type="button"
+          className={`${styles.btn} ${source === "expiry" ? styles.btnPrimary : styles.btnSecondary}`}
+          onClick={() => setSource("expiry")}
+        >
+          만기 자동문자
+        </button>
+      </div>
       {error ? (
         <div className={`${styles.message} ${styles.messageError}`}>{error}</div>
       ) : null}
+      {source === "expiry" ? (
+        <div className={`${styles.panel} ${styles.tableWrap}`}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>일시</th>
+                <th>회원명</th>
+                <th>연락처</th>
+                <th>규칙</th>
+                <th>유형</th>
+                <th>상태</th>
+              </tr>
+            </thead>
+            <tbody>
+              {expiryRows.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>만기 자동문자 이력이 없습니다.</td>
+                </tr>
+              ) : (
+                expiryRows.map((row) => (
+                  <tr key={row.id}>
+                    <td data-label="일시">{row.created_at}</td>
+                    <td data-label="회원명">{row.member_name ?? "-"}</td>
+                    <td data-label="연락처">{row.phone ?? "-"}</td>
+                    <td data-label="규칙">{row.rule_name ?? "-"}</td>
+                    <td data-label="유형">{row.message_type ?? "-"}</td>
+                    <td data-label="상태">
+                      {{
+                        sent: "성공",
+                        failed: "실패",
+                        excluded: "제외",
+                        unknown: "확인 필요",
+                        pending: "처리 중",
+                        test: "테스트",
+                      }[row.status] ?? row.status}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div className={`${styles.panel} ${styles.tableWrap}`}>
         <table className={styles.table}>
           <thead>
@@ -101,6 +179,7 @@ export default function AdminSmsHistoryPage() {
           </tbody>
         </table>
       </div>
+      )}
     </>
   )
 }
