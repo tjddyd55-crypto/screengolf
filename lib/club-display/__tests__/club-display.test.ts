@@ -9,7 +9,10 @@ import {
   resolveRotationIndex,
   selectPlayableRotationItems,
 } from "@/lib/club-display/rotation"
-import { sortClubRanking } from "@/lib/club-display/ranking"
+import {
+  formatClubRankingStatus,
+  sortClubRanking,
+} from "@/lib/club-display/ranking"
 import {
   containsClubApiSecret,
   containsPersonalData,
@@ -189,6 +192,30 @@ describe("ranking tie rule", () => {
     ])
     expect(sorted[0]?.clubKey).toBe("a")
     expect(sorted[0]?.rank).toBe(1)
+  })
+
+  it("renders an achieved reward status once", () => {
+    expect(
+      formatClubRankingStatus({
+        badge: "달성",
+        nextReward: null,
+        achievedRewards: ["연동테스트상품"],
+      }),
+    ).toBe("달성 · 연동테스트상품")
+    expect(
+      formatClubRankingStatus({
+        badge: "달성",
+        nextReward: null,
+        achievedRewards: ["달성 연동테스트상품"],
+      }),
+    ).toBe("달성 · 연동테스트상품")
+    expect(
+      formatClubRankingStatus({
+        badge: "달성",
+        nextReward: null,
+        achievedRewards: ["연동테스트상품"],
+      }),
+    ).not.toMatch(/달성\s+달성/)
   })
 })
 

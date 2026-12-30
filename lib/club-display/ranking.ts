@@ -34,6 +34,32 @@ export function paginateClubRanking(
   }
 }
 
+const ACHIEVED_PREFIX = /^달성\s*[·:]?\s*/
+
+export function stripAchievedPrefix(value: string): string {
+  return value.replace(ACHIEVED_PREFIX, "").trim()
+}
+
+export function formatClubRankingStatus(club: {
+  badge: string | null
+  nextReward: string | null
+  achievedRewards: string[]
+}): string {
+  const achieved = club.achievedRewards
+    .map((item) => stripAchievedPrefix(item))
+    .find((item) => item.length > 0)
+  if (achieved) return `달성 · ${achieved}`
+
+  if (club.nextReward) {
+    const next = stripAchievedPrefix(club.nextReward)
+    if (club.badge === "달성 임박") return `달성 임박 · 다음 상품 ${next}`
+    return `다음 상품 · ${next}`
+  }
+
+  if (club.badge) return club.badge
+  return ""
+}
+
 export function isStaleTimestamp(
   lastSuccessAt: string | null,
   nowMs: number,

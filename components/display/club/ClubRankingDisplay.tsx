@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import type { ClubRankingPayload, ClubRankingRow } from "@/lib/club-display/types"
 import {
   CLUB_RANKING_PAGE_MS,
+  formatClubRankingStatus,
   paginateClubRanking,
   sortClubRanking,
 } from "@/lib/club-display/ranking"
@@ -21,12 +22,6 @@ type ClubRankingDisplayProps = {
 }
 
 const TOP_CLASS = [styles.rankGold, styles.rankSilver, styles.rankBronze]
-
-function rewardLabel(club: ClubRankingRow): string {
-  if (club.nextReward) return `다음 상품 ${club.nextReward}`
-  if (club.achievedRewards[0]) return `달성 ${club.achievedRewards[0]}`
-  return "목표 달성"
-}
 
 function ClubScoreRow({
   club,
@@ -56,8 +51,7 @@ function ClubScoreRow({
           />
         </div>
         <div className={styles.scoreReward}>
-          {club.badge ? <strong>{club.badge}</strong> : null}
-          <span>{rewardLabel(club)}</span>
+          <span>{formatClubRankingStatus(club)}</span>
         </div>
       </div>
       <div className={styles.scoreCount}>
