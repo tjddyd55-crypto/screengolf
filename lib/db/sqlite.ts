@@ -553,6 +553,182 @@ function initializeSchema(database: Database.Database): void {
 
   // singleton seed 이후 Display Unit 이관 (idempotent)
   migrateDisplayUnitsIfNeeded(database)
+
+  // 동호회 전광판 모드·순환·장비 상태 테이블 (추가형, 기존 송출 상태 유지)
+  migrateClubDisplayIntegrationIfNeeded(database)
+}
+
+const DISPLAY_MODE_CHECK_SQL =
+  "mode IN ('ranking', 'notice', 'media_full', 'media_split', 'club_qr', 'club_ranking', 'club_rewards')"
+
+function tableSqlContainsClubModes(
+  database: Database.Database,
+  tableName: string,
+): boolean {
+  const row = database
+    .prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+    )
+    .get(tableName) as { sql: string } | undefined
+  return Boolean(row?.sql?.includes("club_qr"))
+}
+
+function rebuildDisplayScenesWithClubModes(database: Database.Database): void {
+  if (tableSqlContainsClubModes(database, "display_scenes")) return
+
+  database.exec(`
+    CREATE TABLE display_scenes_club (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      display_unit_id INTEGER,
+      name TEXT NOT NULL,
+      mode TEXT NOT NULL CHECK (${DISPLAY_MODE_CHECK_SQL}),
+      notice_id INTEGER,
+      media_full_file_id INTEGER,
+      media_left_file_id INTEGER,
+      media_right_file_id INTEGER,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (display_unit_id) REFERENCES display_units(id),
+      FOREIGN KEY (notice_id) REFERENCES display_notices(id),
+      FOREIGN KEY (media_full_file_id) REFERENCES display_assets(id),
+      FOREIGN KEY (media_left_file_id) REFERENCES display_assets(id),
+      FOREIGN KEY (media_right_file_id) REFERENCES display_assets(id)
+    );
+
+    INSERT INTO display_scenes_club (
+      id, display_unit_id, name, mode, notice_id, media_full_file_id,
+      media_left_file_id, media_right_file_id, sort_order, is_active,
+      created_at, updated_at
+    )
+    SELECT
+      id, display_unit_id, name, mode, notice_id, media_full_file_id,
+      media_left_file_id, media_right_file_id, sort_order, is_active,
+      created_at, updated_at
+    FROM display_scenes;
+
+    DROP TABLE display_scenes;
+    ALTER TABLE display_scenes_club RENAME TO display_scenes;
+  `)
+}
+
+function rebuildDisplaySettingsWithClubModes(database: Database.Database): void {
+  if (tableSqlContainsClubModes(database, "display_settings")) return
+
+  database.exec(`
+    CREATE TABLE display_settings_club (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      display_unit_id INTEGER NOT NULL UNIQUE,
+      mode TEXT NOT NULL DEFAULT 'ranking'
+        CHECK (${DISPLAY_MODE_CHECK_SQL}),
+      current_scene_id INTEGER,
+      active_notice_id INTEGER,
+      media_full_file_id INTEGER,
+      media_left_file_id INTEGER,
+      media_right_file_id INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (display_unit_id) REFERENCES display_units(id),
+      FOREIGN KEY (current_scene_id) REFERENCES display_scenes(id),
+      FOREIGN KEY (active_notice_id) REFERENCES display_notices(id),
+      FOREIGN KEY (media_full_file_id) REFERENCES display_assets(id),
+      FOREIGN KEY (media_left_file_id) REFERENCES display_assets(id),
+      FOREIGN KEY (media_right_file_id) REFERENCES display_assets(id)
+    );
+
+    INSERT INTO display_settings_club (
+      id, display_unit_id, mode, current_scene_id, active_notice_id,
+      media_full_file_id, media_left_file_id, media_right_file_id, updated_at
+    )
+    SELECT
+      id, display_unit_id, mode, current_scene_id, active_notice_id,
+      media_full_file_id, media_left_file_id, media_right_file_id, updated_at
+    FROM display_settings;
+
+    DROP TABLE display_settings;
+    ALTER TABLE display_settings_club RENAME TO display_settings;
+  `)
+}
+
+function createClubDisplaySupportTables(database: Database.Database): void {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS display_rotation_settings (
+      display_unit_id INTEGER PRIMARY KEY,
+      enabled INTEGER NOT NULL DEFAULT 0,
+      loop_enabled INTEGER NOT NULL DEFAULT 1,
+      skip_empty INTEGER NOT NULL DEFAULT 1,
+      emergency_notice_priority INTEGER NOT NULL DEFAULT 1,
+      restore_scene_id INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (display_unit_id) REFERENCES display_units(id),
+      FOREIGN KEY (restore_scene_id) REFERENCES display_scenes(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS display_rotation_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      display_unit_id INTEGER NOT NULL,
+      scene_id INTEGER NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      duration_sec INTEGER NOT NULL DEFAULT 15,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      UNIQUE (display_unit_id, scene_id),
+      FOREIGN KEY (display_unit_id) REFERENCES display_units(id),
+      FOREIGN KEY (scene_id) REFERENCES display_scenes(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS display_event_cursors (
+      display_unit_id INTEGER PRIMARY KEY,
+      last_event_id TEXT,
+      last_cursor TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (display_unit_id) REFERENCES display_units(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS display_device_heartbeats (
+      device_id TEXT PRIMARY KEY,
+      unit_code TEXT NOT NULL,
+      screen TEXT,
+      mode TEXT,
+      last_data_at TEXT,
+      last_heartbeat_at TEXT NOT NULL,
+      client_version TEXT,
+      last_error TEXT,
+      reconnecting INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS display_device_commands (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      device_id TEXT NOT NULL,
+      command_type TEXT NOT NULL CHECK (command_type IN ('refresh', 'rotate_qr')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      acked_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_display_rotation_items_unit
+      ON display_rotation_items(display_unit_id, sort_order);
+
+    CREATE INDEX IF NOT EXISTS idx_display_device_commands_pending
+      ON display_device_commands(device_id, acked_at);
+  `)
+}
+
+/**
+ * 기존 CHECK 제약을 유지한 채 동호회 모드를 추가한다.
+ * 현재 송출 Scene / settings 값은 복사만 하고 변경하지 않는다.
+ */
+function migrateClubDisplayIntegrationIfNeeded(
+  database: Database.Database,
+): void {
+  const foreignKeys = database.pragma("foreign_keys", { simple: true }) as number
+  database.pragma("foreign_keys = OFF")
+  try {
+    rebuildDisplayScenesWithClubModes(database)
+    rebuildDisplaySettingsWithClubModes(database)
+    createClubDisplaySupportTables(database)
+  } finally {
+    database.pragma(`foreign_keys = ${foreignKeys ? "ON" : "OFF"}`)
+  }
 }
 
 function migrateGoogleContactsIfNeeded(database: Database.Database): void {

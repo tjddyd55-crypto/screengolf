@@ -1,0 +1,57 @@
+# 동호회 전광판 통합 (프로젝트 B)
+
+이 문서는 screengolf(전광판)가 회원관리 시스템 API 계약 v1을 어떻게 소비하는지 정리한다.
+
+## 역할
+
+- 회원, 동호회, 체크인, 월별 실적, 상품의 원본은 회원관리 시스템이다.
+- screengolf는 전광판 송출과 화면 관리만 담당한다.
+- 브라우저는 `CLUB_API_KEY`를 보지 않는다. B 서버가 `/api/club-display/*`로 프록시한다.
+
+## 소비하는 계약
+
+A 서버 (`CLUB_API_BASE_URL`):
+
+- `GET /api/display/v1/qr?storeId=default`
+- `GET /api/display/v1/club-ranking?month=YYYY-MM`
+- `GET /api/display/v1/club-rewards?month=YYYY-MM`
+- `GET /api/display/v1/events?after=<cursor>`
+- `POST /api/display/v1/heartbeat`
+
+인증: `Authorization: Bearer <CLUB_API_KEY>`
+선택 헤더: `X-Display-Device`
+
+B 공개 프록시:
+
+- `GET /api/club-display/qr`
+- `GET /api/club-display/ranking`
+- `GET /api/club-display/rewards`
+- `GET /api/club-display/events?unit=display-1`
+- `POST /api/club-display/events` (커서 저장)
+- `POST /api/club-display/heartbeat`
+
+## B의 가정 (A 구현 전)
+
+- A 스테이징에는 아직 display v1이 없을 수 있다. 로컬/테스트는 `CLUB_API_USE_MOCK=1` 또는 `tools/club-api-mock/server.mjs`를 사용한다.
+- QR 기본 TTL은 60초로 가정하고, 실제 값은 A 응답의 `expiresAt`/`ttlSeconds`를 따른다.
+- 동률 규칙은 A의 `tieRule`을 표시하고, B는 체크인 횟수 → 달성률 → 동호회명 순으로 한 번 더 정렬한다.
+- 이벤트 id는 단조 증가 문자열/숫자로 가정한다.
+- heartbeat의 원격 명령은 B가 자체 저장한다. A heartbeat는 상태 전달용으로만 호출하며 실패해도 전광판은 유지한다.
+- 개인정보 필드가 오면 B가 제거하거나 응답을 차단한다.
+
+## 기존 화면과의 분리
+
+- `ranking`은 기존 월간 골프 랭킹이다.
+- `club_ranking`은 동호회 체크인 순위이다.
+- 기존 URL `/store/monthly-ranking-display`, `/store/monthly-ranking-display-2`, `/store/display/[unitCode]`는 유지한다.
+- 마이그레이션은 CHECK 제약 확장과 신규 테이블 추가만 수행하며, 현재 송출 Scene은 바꾸지 않는다.
+
+## 환경변수 이름
+
+- `CLUB_API_BASE_URL`
+- `CLUB_API_KEY`
+- `CLUB_API_TIMEOUT_MS`
+- `CLUB_API_STALE_MS`
+- `CLUB_STORE_ID`
+- `CLUB_API_USE_MOCK` (로컬/테스트 전용)
+- `CLUB_ADMIN_URL` (선택, 관리자 바로가기)

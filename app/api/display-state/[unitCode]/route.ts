@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { getDisplaySettings } from "@/lib/db/display-settings"
 import { getDisplayUnitByCode } from "@/lib/db/display-units"
-import { resolveDisplayState } from "@/lib/display/resolve-display-state"
+import { resolveDisplayStateWithRotation } from "@/lib/display/resolve-rotation-state"
 import type { DisplayStatePayload } from "@/lib/display/types"
 
 export const dynamic = "force-dynamic"
@@ -42,7 +42,7 @@ export async function GET(_request: Request, context: RouteContext) {
       )
     }
 
-    const state = resolveDisplayState(code)
+    const { state, rotation } = resolveDisplayStateWithRotation(code)
     let updatedAt: string | null = null
     try {
       updatedAt = getDisplaySettings(unit.id).updated_at
@@ -60,6 +60,7 @@ export async function GET(_request: Request, context: RouteContext) {
       updatedAt,
       ...state,
       ...withBroadcastMeta(state),
+      rotation,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : ""

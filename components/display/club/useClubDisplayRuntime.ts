@@ -1,0 +1,283 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import type {
+  ClubEventsPayload,
+  ClubQrPayload,
+  ClubRankingPayload,
+  ClubRewardsPayload,
+} from "@/lib/club-display/types"
+import {
+  enqueueDisplayEvents,
+  eventDurationMs,
+  filterNewEvents,
+  rememberEventIds,
+  type EventCursorState,
+  type QueuedDisplayEvent,
+} from "@/lib/club-display/events"
+
+const CLIENT_VERSION = "club-display-1"
+const QR_POLL_MS = 5000
+const DATA_POLL_MS = 4000
+const EVENT_POLL_MS = 2500
+const HEARTBEAT_MS = 10_000
+
+type ProxyResponse<T> = {
+  success: boolean
+  data: T | null
+  stale?: boolean
+  lastSuccessAt?: string | null
+  error?: string | null
+}
+
+async function readProxy<T>(path: string, deviceId: string): Promise<ProxyResponse<T>> {
+  const res = await fetch(path, {
+    cache: "no-store",
+    headers: { "X-Display-Device": deviceId },
+  })
+  return (await res.json()) as ProxyResponse<T>
+}
+
+export function useClubDisplayRuntime(input: {
+  unitCode: string
+  mode: string
+  enabled: boolean
+}) {
+  const deviceId = `${input.unitCode}-screen`
+  const [qr, setQr] = useState<ClubQrPayload | null>(null)
+  const [ranking, setRanking] = useState<ClubRankingPayload | null>(null)
+  const [rewards, setRewards] = useState<ClubRewardsPayload | null>(null)
+  const [stale, setStale] = useState(false)
+  const [qrRefreshFailed, setQrRefreshFailed] = useState(false)
+  const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null)
+  const [overlay, setOverlay] = useState<QueuedDisplayEvent | null>(null)
+  const [reloadToken, setReloadToken] = useState(0)
+
+  const cursorRef = useRef<EventCursorState>({ lastEventId: null, seenIds: [] })
+  const queueRef = useRef<QueuedDisplayEvent[]>([])
+  const playingRef = useRef(false)
+  const overlayTimerRef = useRef<number | null>(null)
+  const ackIdsRef = useRef<number[]>([])
+
+  const playNextRef = useRef<() => void>(() => undefined)
+
+  const playNext = useCallback(() => {
+    if (playingRef.current) return
+    const next = queueRef.current.shift() ?? null
+    if (!next) {
+      setOverlay(null)
+      return
+    }
+    playingRef.current = true
+    setOverlay(next)
+    overlayTimerRef.current = window.setTimeout(() => {
+      playingRef.current = false
+      setOverlay(null)
+      playNextRef.current()
+    }, eventDurationMs(next))
+  }, [])
+
+  useEffect(() => {
+    playNextRef.current = playNext
+  }, [playNext])
+
+  const persistCursor = useCallback(
+    async (lastEventId: string | null, cursor: string | null) => {
+      try {
+        await fetch("/api/club-display/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            unitCode: input.unitCode,
+            lastEventId,
+            cursor,
+          }),
+        })
+      } catch {
+        // 커서 저장 실패는 다음 주기에 재시도한다.
+      }
+    },
+    [input.unitCode],
+  )
+
+  const loadQr = useCallback(async () => {
+    try {
+      const json = await readProxy<ClubQrPayload>("/api/club-display/qr", deviceId)
+      if (json.data) {
+        setQr(json.data)
+        setQrRefreshFailed(false)
+        setStale(Boolean(json.stale))
+        setLastSuccessAt(json.lastSuccessAt ?? new Date().toISOString())
+        return
+      }
+      setQrRefreshFailed(true)
+      setStale(true)
+    } catch {
+      setQrRefreshFailed(true)
+      setStale(true)
+    }
+  }, [deviceId])
+
+  const loadRanking = useCallback(async () => {
+    try {
+      const json = await readProxy<ClubRankingPayload>(
+        "/api/club-display/ranking",
+        deviceId,
+      )
+      if (json.data) {
+        setRanking(json.data)
+        setStale(Boolean(json.stale))
+        setLastSuccessAt(json.lastSuccessAt ?? new Date().toISOString())
+      } else {
+        setStale(true)
+      }
+    } catch {
+      setStale(true)
+    }
+  }, [deviceId])
+
+  const loadRewards = useCallback(async () => {
+    try {
+      const json = await readProxy<ClubRewardsPayload>(
+        "/api/club-display/rewards",
+        deviceId,
+      )
+      if (json.data) {
+        setRewards(json.data)
+        setStale(Boolean(json.stale))
+        setLastSuccessAt(json.lastSuccessAt ?? new Date().toISOString())
+      } else {
+        setStale(true)
+      }
+    } catch {
+      setStale(true)
+    }
+  }, [deviceId])
+
+  const loadEvents = useCallback(async () => {
+    try {
+      const after = cursorRef.current.lastEventId
+      const json = await readProxy<ClubEventsPayload>(
+        `/api/club-display/events?unit=${encodeURIComponent(input.unitCode)}${
+          after ? `&after=${encodeURIComponent(after)}` : ""
+        }`,
+        deviceId,
+      )
+      if (!json.data) return
+      const fresh = filterNewEvents(json.data.events, cursorRef.current)
+      if (fresh.length === 0) return
+      cursorRef.current = rememberEventIds(
+        cursorRef.current,
+        fresh.map((event) => event.id),
+      )
+      queueRef.current = enqueueDisplayEvents(queueRef.current, fresh)
+      await persistCursor(cursorRef.current.lastEventId, json.data.cursor)
+      playNext()
+    } catch {
+      // 이벤트 폴링 실패는 화면을 비우지 않는다.
+    }
+  }, [deviceId, input.unitCode, persistCursor, playNext])
+
+  const sendHeartbeat = useCallback(async () => {
+    try {
+      const res = await fetch("/api/club-display/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          deviceId,
+          unitCode: input.unitCode,
+          screen: input.unitCode,
+          mode: input.mode,
+          lastDataAt: lastSuccessAt,
+          clientVersion: CLIENT_VERSION,
+          ackCommandIds: ackIdsRef.current,
+        }),
+      })
+      ackIdsRef.current = []
+      const json = (await res.json()) as {
+        data?: { commands?: Array<{ id: number; type: string }> }
+      }
+      for (const command of json.data?.commands ?? []) {
+        ackIdsRef.current.push(command.id)
+        if (command.type === "refresh" || command.type === "rotate_qr") {
+          setReloadToken((value) => value + 1)
+        }
+      }
+    } catch {
+      // 하트비트 실패는 다음 주기에 재시도한다.
+    }
+  }, [deviceId, input.mode, input.unitCode, lastSuccessAt])
+
+  useEffect(() => {
+    if (!input.enabled) return
+    let cancelled = false
+    const timers: number[] = []
+
+    const start = (fn: () => void, ms: number) => {
+      fn()
+      const id = window.setInterval(() => {
+        if (!cancelled) fn()
+      }, ms)
+      timers.push(id)
+    }
+
+    if (input.mode === "club_qr") start(() => void loadQr(), QR_POLL_MS)
+    if (input.mode === "club_ranking") {
+      start(() => void loadRanking(), DATA_POLL_MS)
+      start(() => void loadEvents(), EVENT_POLL_MS)
+    }
+    if (input.mode === "club_rewards") {
+      start(() => void loadRewards(), DATA_POLL_MS)
+      start(() => void loadEvents(), EVENT_POLL_MS)
+    }
+    start(() => void sendHeartbeat(), HEARTBEAT_MS)
+
+    return () => {
+      cancelled = true
+      timers.forEach((id) => window.clearInterval(id))
+      if (overlayTimerRef.current != null) {
+        window.clearTimeout(overlayTimerRef.current)
+      }
+    }
+  }, [
+    input.enabled,
+    input.mode,
+    loadEvents,
+    loadQr,
+    loadRanking,
+    loadRewards,
+    reloadToken,
+    sendHeartbeat,
+  ])
+
+  useEffect(() => {
+    if (!input.enabled) return
+    let cancelled = false
+    fetch(`/api/club-display/events?unit=${encodeURIComponent(input.unitCode)}`, {
+      cache: "no-store",
+    })
+      .then((res) => res.json())
+      .then((json: { cursor?: { last_event_id?: string | null } }) => {
+        if (cancelled) return
+        const last = json.cursor?.last_event_id ?? null
+        cursorRef.current = {
+          lastEventId: last,
+          seenIds: last ? [last] : [],
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [input.enabled, input.unitCode])
+
+  return {
+    qr,
+    ranking,
+    rewards,
+    stale,
+    qrRefreshFailed,
+    lastSuccessAt,
+    overlay,
+  }
+}

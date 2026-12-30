@@ -297,6 +297,16 @@ export function deleteDisplayUnitByCode(code: string): DisplayUnit {
       .run(unitId)
 
     getDb()
+      .prepare("DELETE FROM display_rotation_items WHERE display_unit_id = ?")
+      .run(unitId)
+    getDb()
+      .prepare("DELETE FROM display_rotation_settings WHERE display_unit_id = ?")
+      .run(unitId)
+    getDb()
+      .prepare("DELETE FROM display_event_cursors WHERE display_unit_id = ?")
+      .run(unitId)
+
+    getDb()
       .prepare("DELETE FROM display_scenes WHERE display_unit_id = ?")
       .run(unitId)
 

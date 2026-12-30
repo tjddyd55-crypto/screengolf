@@ -100,6 +100,19 @@ function resolveFromSource(source: DisplaySource): DisplayStatePayload | null {
     return buildRankingState(scene)
   }
 
+  if (
+    source.mode === "club_qr" ||
+    source.mode === "club_ranking" ||
+    source.mode === "club_rewards"
+  ) {
+    return {
+      mode: source.mode,
+      scene,
+      broadcastStatus: "BROADCASTING",
+      hasRenderableContent: true,
+    }
+  }
+
   return null
 }
 

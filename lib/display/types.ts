@@ -68,6 +68,32 @@ export type DisplayStatePayload =
       left: DisplayMediaPayload
       right: DisplayMediaPayload
     } & BroadcastMeta)
+  | ({ mode: "club_qr"; scene?: DisplaySceneRef } & BroadcastMeta)
+  | ({ mode: "club_ranking"; scene?: DisplaySceneRef } & BroadcastMeta)
+  | ({ mode: "club_rewards"; scene?: DisplaySceneRef } & BroadcastMeta)
+
+export type DisplayRotationScenePayload = {
+  sceneId: number
+  name: string
+  durationSec: number
+  empty: boolean
+  state: DisplayStatePayload
+}
+
+export type DisplayRotationPayload = {
+  enabled: boolean
+  loop: boolean
+  skipEmpty: boolean
+  emergencyNoticePriority: boolean
+  startedAt: string
+  items: DisplayRotationScenePayload[]
+  emergencyNotice: {
+    id: number
+    title: string
+    body: string
+    theme: string
+  } | null
+}
 
 export type DisplaySceneView = {
   id: number

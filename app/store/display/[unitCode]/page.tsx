@@ -13,6 +13,9 @@ export default function StoreDisplayByUnitPage({ params }: PageProps) {
   const code = encodeURIComponent(unitCode)
 
   return (
-    <StoreDisplayClient stateApiPath={`/api/display-state/${code}`} />
+    <StoreDisplayClient
+      stateApiPath={`/api/display-state/${code}`}
+      unitCode={unitCode}
+    />
   )
 }

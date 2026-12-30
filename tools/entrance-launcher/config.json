@@ -1,0 +1,10 @@
+{
+  "displayBaseUrl": "https://screengolf-production.up.railway.app",
+  "monitor1Path": "/store/monthly-ranking-display",
+  "monitor2Path": "/store/monthly-ranking-display-2",
+  "monitorOrder": "left-to-right",
+  "browser": "auto",
+  "relaunchDelaySec": 5,
+  "watchIntervalSec": 8,
+  "kiosk": true
+}
