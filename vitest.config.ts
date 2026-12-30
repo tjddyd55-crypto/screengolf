@@ -3,7 +3,7 @@ import path from "node:path"
 
 export default defineConfig({
   test: {
-    environment: "node", include: ["src/lib/**/*.test.ts"],
+    environment: "node", include: ["src/lib/**/*.test.{ts,tsx}"],
     exclude: ["e2e/**", "node_modules/**"],
   },
   resolve: {
