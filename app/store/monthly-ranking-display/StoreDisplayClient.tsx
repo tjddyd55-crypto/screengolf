@@ -220,6 +220,7 @@ export default function StoreDisplayClient({
         <ClubRewardsDisplay
           rewards={clubRuntime.rewards}
           stale={clubRuntime.stale}
+          now={now}
         />
         <ClubEventOverlay event={clubRuntime.overlay} />
       </>

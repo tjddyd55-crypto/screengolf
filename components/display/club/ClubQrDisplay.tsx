@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import QRCode from "qrcode"
+import { formatKstClock } from "@/lib/club-display/timezone"
 import styles from "./club-display.module.css"
 
 export type ClubQrView = {
@@ -15,11 +16,6 @@ type ClubQrDisplayProps = {
   stale: boolean
   now: Date | null
   refreshFailed: boolean
-}
-
-function formatClock(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
 export default function ClubQrDisplay({
@@ -101,7 +97,7 @@ export default function ClubQrDisplay({
         )}
         <p className={styles.qrHint}>스마트폰 카메라로 QR을 스캔해 주세요.</p>
         <div className={styles.qrMeta}>
-          <span>{now ? formatClock(now) : ""}</span>
+          <span>{now ? formatKstClock(now) : ""}</span>
           <span>{countdownLabel}</span>
           {stale ? <span className={styles.staleBadge}>갱신 지연</span> : null}
         </div>

@@ -3,22 +3,31 @@ import type {
   ClubEventsPayload,
   ClubQrPayload,
   ClubRankingPayload,
+  ClubRankingRow,
   ClubRewardsPayload,
 } from "./types"
+import { getKstYearMonth, kstNowIso } from "./timezone"
 
 const SERVICE_CHECKIN_BASE = "https://example.invalid/checkin"
 
-function kstNowIso(now = new Date()): string {
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
-  return kst.toISOString().replace("Z", "+09:00")
-}
-
-function currentMonth(now = new Date()): string {
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
-  const year = kst.getUTCFullYear()
-  const month = String(kst.getUTCMonth() + 1).padStart(2, "0")
-  return `${year}-${month}`
-}
+const MOCK_CLUB_NAMES = [
+  "일산골프사랑",
+  "한강버디회",
+  "저녁라운드",
+  "주말스크린",
+  "새벽이글스",
+  "가족골프단",
+  "호수뷰회",
+  "버디클럽",
+  "이글스윙",
+  "파크골프단",
+  "티샷모임",
+  "그린나래",
+  "핀하이",
+  "라운드원",
+  "스코어업",
+  "클럽하우스",
+]
 
 export function buildMockQrPayload(now = new Date()): ClubQrPayload {
   const ttlSeconds = 60
@@ -35,95 +44,45 @@ export function buildMockQrPayload(now = new Date()): ClubQrPayload {
   }
 }
 
-export function buildMockRankingPayload(now = new Date()): ClubRankingPayload {
-  const iso = kstNowIso(now)
+function buildMockClubRow(index: number): ClubRankingRow {
+  const checkins = Math.max(8, 92 - index * 5)
+  const target = checkins >= 50 ? 100 : 50
+  const remaining = Math.max(0, target - checkins)
+  const rate = Math.min(100, Math.round((checkins / target) * 100))
   return {
-    month: currentMonth(now),
+    rank: index + 1,
+    clubKey: `club_${index + 1}`,
+    name: MOCK_CLUB_NAMES[index] ?? `동호회 ${index + 1}`,
+    checkins,
+    target,
+    rate,
+    remaining,
+    nextReward: remaining > 0 ? "무료 이용권 1장" : null,
+    achievedRewards: remaining === 0 ? ["골프공 1세트"] : [],
+    badge: remaining === 0 ? "목표 달성" : remaining <= 5 ? "달성 임박" : null,
+  }
+}
+
+export function buildMockRankingPayload(
+  now = new Date(),
+  clubCount = 6,
+): ClubRankingPayload {
+  const iso = kstNowIso(now)
+  const count = Math.min(16, Math.max(1, Math.round(clubCount) || 6))
+  return {
+    month: getKstYearMonth(now),
     tieRule: "체크인 횟수 내림차순, 동률이면 목표 달성률, 그다음 동호회명",
     updatedAt: iso,
     serverTime: iso,
     generatedAt: iso,
-    clubs: [
-      {
-        rank: 1,
-        clubKey: "club_alpha",
-        name: "일산골프사랑",
-        checkins: 87,
-        target: 100,
-        rate: 87,
-        remaining: 13,
-        nextReward: "무료 이용권 3장",
-        achievedRewards: ["골프공 1세트", "무료 이용권 1장"],
-        badge: "달성 임박",
-      },
-      {
-        rank: 2,
-        clubKey: "club_bravo",
-        name: "한강버디회",
-        checkins: 64,
-        target: 100,
-        rate: 64,
-        remaining: 36,
-        nextReward: "무료 이용권 3장",
-        achievedRewards: ["골프공 1세트", "무료 이용권 1장"],
-        badge: null,
-      },
-      {
-        rank: 3,
-        clubKey: "club_charlie",
-        name: "저녁라운드",
-        checkins: 51,
-        target: 50,
-        rate: 100,
-        remaining: 0,
-        nextReward: null,
-        achievedRewards: ["골프공 1세트", "무료 이용권 1장"],
-        badge: "목표 달성",
-      },
-      {
-        rank: 4,
-        clubKey: "club_delta",
-        name: "주말스크린",
-        checkins: 42,
-        target: 50,
-        rate: 84,
-        remaining: 8,
-        nextReward: "무료 이용권 1장",
-        achievedRewards: ["골프공 1세트"],
-        badge: null,
-      },
-      {
-        rank: 5,
-        clubKey: "club_echo",
-        name: "새벽이글스",
-        checkins: 28,
-        target: 30,
-        rate: 93,
-        remaining: 2,
-        nextReward: "골프공 1세트",
-        achievedRewards: [],
-        badge: "달성 임박",
-      },
-      {
-        rank: 6,
-        clubKey: "club_foxtrot",
-        name: "가족골프단",
-        checkins: 19,
-        target: 30,
-        rate: 63,
-        remaining: 11,
-        nextReward: "골프공 1세트",
-        achievedRewards: [],
-        badge: null,
-      },
-    ],
+    clubs: Array.from({ length: count }, (_, index) => buildMockClubRow(index)),
   }
 }
 
 export function buildMockRewardsPayload(now = new Date()): ClubRewardsPayload {
   const iso = kstNowIso(now)
   return {
-    month: currentMonth(now),
+    month: getKstYearMonth(now),
     serverTime: iso,
     generatedAt: iso,
     events: [
@@ -141,7 +100,7 @@ export function buildMockRewardsPayload(now = new Date()): ClubRewardsPayload {
     ],
     achievedClubs: [
       {
-        clubKey: "club_charlie",
+        clubKey: "club_3",
         name: "저녁라운드",
         tierTarget: 50,
         rewardName: "무료 이용권 1장",
@@ -154,7 +113,7 @@ const MOCK_EVENTS: ClubDisplayEvent[] = [
   {
     id: "1001",
     type: "checkin",
-    clubKey: "club_alpha",
+    clubKey: "club_1",
     clubName: "일산골프사랑",
     monthCheckins: 87,
     remainingToNext: 13,
@@ -163,7 +122,7 @@ const MOCK_EVENTS: ClubDisplayEvent[] = [
   {
     id: "1002",
     type: "achievement",
-    clubKey: "club_charlie",
+    clubKey: "club_3",
     clubName: "저녁라운드",
     monthCheckins: 50,
     remainingToNext: 50,

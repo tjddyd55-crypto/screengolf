@@ -83,6 +83,7 @@ test.describe("existing display URLs", () => {
         timeout: 20_000,
       })
       await expect(page.getByText("방문하셨다면 QR 체크인!")).toBeVisible()
+      await expect(page.locator("body")).not.toContainText("오전")
       await saveShot(page, `club-qr-${size.width}x${size.height}.png`)
     }
   })
@@ -99,18 +100,42 @@ test.describe("existing display URLs", () => {
     )
     await applyScene(request, rankingId, "display-2")
 
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto(DISPLAY_2)
+    await expect(page.getByText("동호회 체크인 순위")).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByText("일산골프사랑 +1회")).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByText("이번 달 누적 체크인 87회!")).toBeVisible()
+    await saveShot(page, "club-checkin-toast-1920x1080.png")
+
     for (const size of [
       { width: 1366, height: 768 },
       { width: 1920, height: 1080 },
       { width: 2560, height: 1440 },
     ]) {
       await page.setViewportSize(size)
-      await page.goto(DISPLAY_2)
+      await page.goto(`${DISPLAY_2}?mockClubs=1`)
+      await expect(page.getByText("동호회 체크인 순위")).toBeVisible({
+        timeout: 20_000,
+      })
+      await expect(page.getByText("일산골프사랑")).toBeVisible()
+      if (size.width === 1920) {
+        await saveShot(page, "club-ranking-1club-1920x1080.png")
+      }
+
+      await page.goto(`${DISPLAY_2}?mockClubs=10`)
+      await page.waitForTimeout(400)
       await expect(page.getByText("동호회 체크인 순위")).toBeVisible({
         timeout: 20_000,
       })
       await expect(page.getByText("일산골프사랑")).toBeVisible()
       await saveShot(page, `club-ranking-${size.width}x${size.height}.png`)
+      if (size.width === 1920) {
+        await saveShot(page, "club-ranking-10clubs-1920x1080.png")
+      }
     }
 
     const rewardsId = await createScene(

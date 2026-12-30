@@ -58,6 +58,7 @@ export function useClubDisplayRuntime(input: {
   const playingRef = useRef(false)
   const overlayTimerRef = useRef<number | null>(null)
   const ackIdsRef = useRef<number[]>([])
+  const lastSuccessAtRef = useRef<string | null>(null)
 
   const playNextRef = useRef<() => void>(() => undefined)
 
@@ -107,7 +108,9 @@ export function useClubDisplayRuntime(input: {
         setQr(json.data)
         setQrRefreshFailed(false)
         setStale(Boolean(json.stale))
-        setLastSuccessAt(json.lastSuccessAt ?? new Date().toISOString())
+        const nextSuccessAt = json.lastSuccessAt ?? new Date().toISOString()
+        lastSuccessAtRef.current = nextSuccessAt
+        setLastSuccessAt(nextSuccessAt)
         return
       }
       setQrRefreshFailed(true)
@@ -120,14 +123,20 @@ export function useClubDisplayRuntime(input: {
 
   const loadRanking = useCallback(async () => {
     try {
-      const json = await readProxy<ClubRankingPayload>(
-        "/api/club-display/ranking",
-        deviceId,
-      )
+      const clubs =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("mockClubs")
+          : null
+      const rankingPath = clubs
+        ? `/api/club-display/ranking?clubs=${encodeURIComponent(clubs)}`
+        : "/api/club-display/ranking"
+      const json = await readProxy<ClubRankingPayload>(rankingPath, deviceId)
       if (json.data) {
         setRanking(json.data)
         setStale(Boolean(json.stale))
-        setLastSuccessAt(json.lastSuccessAt ?? new Date().toISOString())
+        const nextSuccessAt = json.lastSuccessAt ?? new Date().toISOString()
+        lastSuccessAtRef.current = nextSuccessAt
+        setLastSuccessAt(nextSuccessAt)
       } else {
         setStale(true)
       }
@@ -145,7 +154,9 @@ export function useClubDisplayRuntime(input: {
       if (json.data) {
         setRewards(json.data)
         setStale(Boolean(json.stale))
-        setLastSuccessAt(json.lastSuccessAt ?? new Date().toISOString())
+        const nextSuccessAt = json.lastSuccessAt ?? new Date().toISOString()
+        lastSuccessAtRef.current = nextSuccessAt
+        setLastSuccessAt(nextSuccessAt)
       } else {
         setStale(true)
       }
@@ -188,7 +199,7 @@ export function useClubDisplayRuntime(input: {
           unitCode: input.unitCode,
           screen: input.unitCode,
           mode: input.mode,
-          lastDataAt: lastSuccessAt,
+          lastDataAt: lastSuccessAtRef.current,
           clientVersion: CLIENT_VERSION,
           ackCommandIds: ackIdsRef.current,
         }),
@@ -206,7 +217,7 @@ export function useClubDisplayRuntime(input: {
     } catch {
       // 하트비트 실패는 다음 주기에 재시도한다.
     }
-  }, [deviceId, input.mode, input.unitCode, lastSuccessAt])
+  }, [deviceId, input.mode, input.unitCode])
 
   useEffect(() => {
     if (!input.enabled) return
@@ -235,9 +246,6 @@ export function useClubDisplayRuntime(input: {
     return () => {
       cancelled = true
       timers.forEach((id) => window.clearInterval(id))
-      if (overlayTimerRef.current != null) {
-        window.clearTimeout(overlayTimerRef.current)
-      }
     }
   }, [
     input.enabled,
@@ -249,6 +257,14 @@ export function useClubDisplayRuntime(input: {
     reloadToken,
     sendHeartbeat,
   ])
+
+  useEffect(() => {
+    return () => {
+      if (overlayTimerRef.current != null) {
+        window.clearTimeout(overlayTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!input.enabled) return

@@ -16,6 +16,11 @@ import {
   stripPersonalData,
 } from "@/lib/club-display/sanitize"
 import { describeClubApiConfig } from "@/lib/club-display/env"
+import { isClubCacheStale } from "@/lib/club-display/stale"
+import {
+  formatKstClock,
+  getKstYearMonth,
+} from "@/lib/club-display/timezone"
 import { isClubDisplayMode } from "@/lib/admin/constants"
 import { evaluateBroadcastState } from "@/lib/display/broadcast-state"
 
@@ -209,5 +214,21 @@ describe("privacy and secrets", () => {
     expect(JSON.stringify(summary)).not.toContain("super-secret-club-key")
     delete process.env.CLUB_API_KEY
     delete process.env.CLUB_API_BASE_URL
+  })
+})
+
+describe("KST display time", () => {
+  it("formats clocks and months in Asia/Seoul even when UTC is previous day", () => {
+    const utcEvening = new Date("2026-01-31T15:30:00.000Z")
+    expect(getKstYearMonth(utcEvening)).toBe("2026-02")
+    expect(formatKstClock(utcEvening)).toBe("2026.02.01 00:30:00")
+  })
+})
+
+describe("stale cache window", () => {
+  it("marks cache stale only after the configured window", () => {
+    expect(isClubCacheStale(1_000, 20_000, 30_000)).toBe(false)
+    expect(isClubCacheStale(1_000, 40_000, 30_000)).toBe(true)
+    expect(isClubCacheStale(null, 20_000, 30_000)).toBe(true)
   })
 })

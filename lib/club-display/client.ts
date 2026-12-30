@@ -11,6 +11,8 @@ import {
   buildMockRankingPayload,
   buildMockRewardsPayload,
 } from "./fixtures"
+import { isClubCacheStale } from "./stale"
+import { getKstYearMonth } from "./timezone"
 import { containsClubApiSecret, stripPersonalData } from "./sanitize"
 import type {
   ClubEventsPayload,
@@ -153,8 +155,11 @@ async function requestClubApi<T>(
   }
 
   const cached = readClubCache<T>(cacheKey)
-  const stale =
-    !cached || Date.now() - cached.savedAtMs > config.staleAfterMs || true
+  const stale = isClubCacheStale(
+    cached?.savedAtMs ?? null,
+    Date.now(),
+    config.staleAfterMs,
+  )
   return {
     data: cached?.data ?? null,
     stale,
@@ -188,13 +193,17 @@ export async function fetchClubQr(
 export async function fetchClubRanking(
   month?: string,
   deviceId?: string,
+  mockClubCount?: number,
 ): Promise<ClubFetchResult<ClubRankingPayload>> {
   const config = getClubApiRuntimeConfig()
-  if (config.useMock) return withMock(() => buildMockRankingPayload())
-  const query = month ? `?month=${encodeURIComponent(month)}` : ""
+  const resolvedMonth = month ?? getKstYearMonth()
+  if (config.useMock) {
+    return withMock(() => buildMockRankingPayload(new Date(), mockClubCount))
+  }
+  const query = `?month=${encodeURIComponent(resolvedMonth)}`
   return requestClubApi<ClubRankingPayload>(
     `/api/display/v1/club-ranking${query}`,
-    { deviceId, cacheKey: `ranking:${month ?? "current"}` },
+    { deviceId, cacheKey: `ranking:${resolvedMonth}` },
   )
 }
 
@@ -203,11 +212,12 @@ export async function fetchClubRewards(
   deviceId?: string,
 ): Promise<ClubFetchResult<ClubRewardsPayload>> {
   const config = getClubApiRuntimeConfig()
+  const resolvedMonth = month ?? getKstYearMonth()
   if (config.useMock) return withMock(() => buildMockRewardsPayload())
-  const query = month ? `?month=${encodeURIComponent(month)}` : ""
+  const query = `?month=${encodeURIComponent(resolvedMonth)}`
   return requestClubApi<ClubRewardsPayload>(
     `/api/display/v1/club-rewards${query}`,
-    { deviceId, cacheKey: `rewards:${month ?? "current"}` },
+    { deviceId, cacheKey: `rewards:${resolvedMonth}` },
   )
 }
 
