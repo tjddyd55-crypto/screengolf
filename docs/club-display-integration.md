@@ -61,6 +61,7 @@ B 공개 프록시:
 - 관리자가 display-2 자동 순환을 켜면 같은 display-2 주소에서 순환한다.
 - 새 전광판 URL을 매장 PC가 열 필요는 없다.
 - 마이그레이션은 CHECK 제약 확장과 신규 테이블 추가만 수행하며, 현재 송출 Scene은 바꾸지 않는다.
+- `display_scenes`와 `display_settings`는 CHECK 제약 때문에 테이블을 다시 만들지만, 기존 행을 모두 복사한 뒤 교체한다. 배포 전에 SQLite 파일(`store.db`와 WAL)을 백업한다.
 
 ## 환경변수 이름
 
