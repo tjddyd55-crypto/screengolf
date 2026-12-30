@@ -1,0 +1,55 @@
+import {personalAction} from "@/app/actions/personal"
+import {ActionForm,SubmitButton,controlClass} from "@/components/action-form"
+import {prisma} from "@/lib/prisma"
+import {requireAdmin} from "@/server/auth/require-admin"
+import {formatKstDateTime} from "@/lib/kst"
+import {maskPhone} from "@/lib/phone"
+import Link from "next/link"
+
+export default async function Personal({searchParams}:{searchParams:Promise<{page?:string;paid?:string}>}){
+  await requireAdmin()
+  const query=await searchParams
+  const page=Math.max(1,Math.min(100000,parseInt(query.page??"1",10)||1))
+  const paid=query.paid==="1"
+  const rules=await prisma.memberRewardRule.findMany({orderBy:{createdAt:"desc"}})
+  const rows=await prisma.memberGrant.findMany({where:{cancelled:false,paidAt:paid?{not:null}:null},include:{rule:true},orderBy:[{createdAt:"desc"},{id:"desc"}],take:31,skip:(page-1)*30})
+  const users=await prisma.user.findMany({where:{id:{in:rows.map(r=>r.userId)}},select:{id:true,name:true,phone:true}})
+  const url="?paid="+Number(paid)+"&page="
+  return <div className="space-y-5">
+    <h1 className="text-2xl font-bold">개인 리워드</h1>
+    <p>동호회 가입과 관계없이 정상 체크인 횟수로 적립합니다. 새 기준은 다음 체크인부터 적용하며 지난 달성분은 소급 지급하지 않습니다.</p>
+    <details className="ui-card"><summary className="min-h-12 cursor-pointer">상품 추가</summary>
+      <ActionForm action={personalAction}>
+        <input type="hidden" name="mode" value="new"/>
+        <label className="block">상품명<input name="name" required maxLength={60} placeholder="골프공 3구" className={controlClass}/></label>
+        <div className="grid grid-cols-3 gap-3">
+          <label>달성 횟수<input name="target" type="number" min={1} required defaultValue={10} className={controlClass}/></label>
+          <label>지급 수량<input name="quantity" type="number" min={1} required defaultValue={1} className={controlClass}/></label>
+          <label>단위<input name="unit" required maxLength={8} defaultValue="개" className={controlClass}/></label>
+        </div>
+        <label className="flex items-center"><input type="checkbox" name="monthly"/>매월 새로 집계</label>
+        <label className="flex items-center"><input type="checkbox" name="recurring"/>기준 횟수마다 반복 지급</label>
+        <SubmitButton>상품 등록</SubmitButton>
+      </ActionForm>
+    </details>
+    {rules.map(r=><section key={r.id} className="ui-card">
+      <p>{r.monthly?"월간":"누적"} · {r.target}회 {r.recurring?"마다":"최초 1회"} · {r.name} {r.quantity}{r.unit}</p>
+      <ActionForm action={personalAction}><input type="hidden" name="id" value={r.id}/><input type="hidden" name="mode" value={r.active?"pause":"resume"}/><SubmitButton>{r.active?"사용 중지":"다시 사용"}</SubmitButton></ActionForm>
+    </section>)}
+    <div className="flex gap-5"><Link className="py-3" href="?paid=0">지급 대기</Link><Link className="py-3" href="?paid=1">지급 이력</Link></div>
+    <h2>{paid?"지급 이력":"지급 대기"} · {page}페이지</h2>
+    {!rows.length && <p>해당 항목이 없습니다.</p>}
+    {rows.slice(0,30).map(r=>{
+      const u=users.find(x=>x.id===r.userId)
+      return <section key={r.id} className="ui-card">
+        <p>{u?u.name+" · "+maskPhone(u.phone):"탈퇴 회원"} · {r.period==="all"?"누적":r.period} {r.milestone}회</p>
+        <strong>{r.rule.name} {r.rule.quantity}{r.rule.unit}</strong>
+        {r.paidAt?<p>{formatKstDateTime(r.paidAt)} 지급 완료</p>:u?<ActionForm action={personalAction}>
+          <input type="hidden" name="id" value={r.id}/><input type="hidden" name="mode" value="pay"/>
+          <SubmitButton>지급 완료</SubmitButton></ActionForm>:null}
+      </section>
+    })}
+    {page>1&&<Link className="p-3" href={url+(page-1)}>이전</Link>}
+    {rows.length>30&&<Link className="p-3" href={url+(page+1)}>다음</Link>}
+  </div>
+}

@@ -1,0 +1,742 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+}
+
+enum ClubStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+  HOLD
+}
+
+enum ClubMemberRole {
+  LEADER
+  STAFF
+  MEMBER
+}
+
+enum ClubMemberStatus {
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+}
+
+enum JoinSource {
+  APPLICATION
+  INVITE
+  ADMIN
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BenefitCategory {
+  DRINK
+  SNACK
+}
+
+enum AnnouncementScope {
+  GLOBAL
+  CLUB
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum InventoryMovementType {
+  INITIAL
+  INBOUND
+  ADJUSTMENT
+  AUDIT
+  BENEFIT_CLAIM
+}
+
+enum TournamentStatus {
+  SCHEDULED
+  COMPLETED
+}
+
+enum TieBreakMode {
+  SHARED_RANK_SKIP
+  SHARED_RANK_DENSE
+}
+
+enum SmsPurpose {
+  SIGNUP
+  LOGIN
+}
+
+enum SmsDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum RewardPayoutMode {
+  HIGHEST_ONLY
+  CUMULATIVE
+}
+
+enum RewardConfirmMode {
+  INSTANT
+  MONTH_CLOSE
+}
+
+enum RewardScope {
+  ALL
+  SELECTED
+}
+
+enum RewardAchievementStatus {
+  IN_PROGRESS
+  ACHIEVED
+  PENDING_PAYOUT
+  PAID
+  CANCELLED
+  EXPIRED
+}
+
+enum DisplayEventType {
+  CHECKIN
+  ACHIEVEMENT
+}
+
+enum DisplayCommandType {
+  REFRESH
+  ROTATE_QR
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  name                String
+  nickname            String
+  phone               String     @unique
+  status              UserStatus @default(ACTIVE)
+  isDemo              Boolean    @default(false)
+  isTest              Boolean    @default(false)
+  phoneVerifiedAt     DateTime?
+  deletionRequestedAt DateTime?
+  withdrawnAt         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  memberships       ClubMember[]
+  sessions          Session[]
+  verifications     PhoneVerification[]
+  consents          ConsentRecord[]
+  checkIns          CheckIn[]
+  claims            BenefitClaim[]
+  joinRequests      ClubJoinRequest[]
+  announcements     Announcement[]     @relation("AnnouncementAuthorUser")
+  tournamentEntries TournamentResult[] @relation("ScoreEnteredByUser")
+
+  @@index([status])
+  @@index([isDemo])
+  @@index([isTest])
+}
+
+model AdminUser {
+  id             String    @id @default(cuid())
+  username       String    @unique
+  passwordHash   String
+  name           String
+  isActive       Boolean   @default(true)
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  sessions       Session[]
+  auditLogs      AdminAuditLog[]
+}
+
+model PhoneVerification {
+  id                String            @id @default(cuid())
+  phone             String
+  purpose           SmsPurpose
+  codeHash          String
+  expiresAt         DateTime
+  attempts          Int               @default(0)
+  consumedAt        DateTime?
+  invalidatedAt     DateTime?
+  deliveryStatus    SmsDeliveryStatus @default(PENDING)
+  providerMessageId String?
+  requestIp         String?
+  createdAt         DateTime          @default(now())
+  userId            String?
+  user              User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([phone, purpose, createdAt])
+  @@index([requestIp, createdAt])
+  @@index([expiresAt])
+}
+
+model VerificationGuard {
+  id          String    @id @default(cuid())
+  phone       String
+  ip          String
+  failCount   Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([phone, ip])
+}
+
+model Session {
+  id         String     @id @default(cuid())
+  tokenHash  String     @unique
+  userId     String?
+  user       User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adminId    String?
+  admin      AdminUser? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime   @default(now())
+  lastSeenAt DateTime   @default(now())
+  userAgent  String?
+  ip         String?
+
+  @@index([userId])
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+model ConsentRecord {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  termsVersion   String
+  privacyVersion String
+  agreedAt       DateTime @default(now())
+  ip             String?
+}
+
+model Club {
+  id                 String     @id @default(cuid())
+  name               String
+  description        String
+  representativeName String
+  contactInfo        String
+  primaryDays        String
+  regularMeeting     String
+  imageId            String?
+  status             ClubStatus @default(PENDING)
+  isDemo             Boolean    @default(false)
+  isTest             Boolean    @default(false)
+  displayPublic      Boolean    @default(true)
+  displayKey         String     @unique @default(cuid())
+  adminMemo          String     @default("")
+  approvedAt         DateTime?
+  applicationPhone   String?
+  applicationClaim   ClubApplicationClaim?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  members       ClubMember[]
+  invitations   ClubInvitation[]
+  joinRequests  ClubJoinRequest[]
+  checkIns      CheckIn[]
+  announcements Announcement[]
+  events        ClubEvent[]
+  tournaments   Tournament[]
+  rewardLinks   RewardEventClub[]
+  achievements  RewardAchievement[]
+
+  @@index([status])
+  @@index([isDemo])
+  @@index([isTest])
+  @@index([applicationPhone, status])
+}
+
+// One durable claim per application, even if its membership is later withdrawn.
+// userId is retained as an opaque identifier when a user is removed.
+model ClubApplicationClaim {
+  clubId    String   @id
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId    String
+  claimedAt DateTime @default(now())
+}
+
+// Store keyed hashes, never phone numbers or raw IP addresses, for spam limiting.
+model ClubApplicationAttempt {
+  id        String   @id @default(cuid())
+  ipHash    String
+  phoneHash String
+  createdAt DateTime @default(now())
+
+  @@index([ipHash, createdAt])
+  @@index([phoneHash, createdAt])
+}
+
+model ClubMember {
+  id        String           @id @default(cuid())
+  clubId    String
+  club      Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      ClubMemberRole   @default(MEMBER)
+  status    ClubMemberStatus @default(ACTIVE)
+  source    JoinSource       @default(APPLICATION)
+  joinedAt  DateTime         @default(now())
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([clubId, userId])
+  @@index([userId])
+  @@index([clubId, status])
+}
+
+model ClubInvitation {
+  id          String    @id @default(cuid())
+  clubId      String
+  club        Club      @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  tokenSeal   String
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([clubId])
+}
+
+model ClubJoinRequest {
+  id              String            @id @default(cuid())
+  clubId          String
+  club            Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          JoinRequestStatus @default(PENDING)
+  message         String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  decidedAt       DateTime?
+  decidedByUserId String?
+
+  @@index([clubId, status])
+  @@index([userId, clubId])
+}
+
+model CheckIn {
+  id                 String    @id @default(cuid())
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clubId             String?
+  club               Club?     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  storeId            String
+  kstDate            String
+  checkedInAt        DateTime  @default(now())
+  qrCodeId           String?
+  qrKind             String?
+  isTest             Boolean   @default(false)
+  cancelledAt        DateTime?
+  cancelReason       String?
+  cancelledByAdminId String?
+  createdAt          DateTime  @default(now())
+
+  @@unique([userId, storeId, kstDate])
+  @@index([kstDate])
+  @@index([clubId, kstDate])
+  @@index([checkedInAt])
+  @@index([isTest])
+  @@index([cancelledAt])
+}
+
+model BenefitType {
+  id              String         @id @default(cuid())
+  name            String
+  category        BenefitCategory
+  isActive        Boolean        @default(true)
+  inventoryItemId String?        @unique
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  claims          BenefitClaim[]
+}
+
+model BenefitClaim {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId       String
+  kstDate       String
+  benefitTypeId String
+  benefitType   BenefitType     @relation(fields: [benefitTypeId], references: [id], onDelete: Restrict)
+  itemName      String
+  category      BenefitCategory
+  unitCost      Int
+  clubId        String?
+  claimedAt     DateTime        @default(now())
+  createdAt     DateTime        @default(now())
+
+  @@unique([userId, storeId, kstDate])
+  @@index([kstDate])
+  @@index([claimedAt])
+}
+
+model InventoryItem {
+  id             String                @id @default(cuid())
+  name           String
+  category       BenefitCategory
+  imageId        String?
+  unitCost       Int
+  isFreeItem     Boolean               @default(true)
+  isActive       Boolean               @default(true)
+  quantityOnHand Int                   @default(0)
+  isDemo         Boolean               @default(false)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  benefitType    BenefitType?
+  movements      InventoryMovement[]
+  audits         InventoryAudit[]
+
+  @@index([isFreeItem, isActive])
+  @@index([isDemo])
+}
+
+model InventoryMovement {
+  id            String                @id @default(cuid())
+  itemId        String
+  item          InventoryItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type          InventoryMovementType
+  quantityDelta Int
+  quantityAfter Int
+  note          String?
+  actorAdminId  String?
+  claimId       String?
+  createdAt     DateTime              @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+model InventoryAudit {
+  id           String        @id @default(cuid())
+  itemId       String
+  item         InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  expectedQty  Int
+  actualQty    Int
+  difference   Int
+  note         String?
+  actorAdminId String?
+  createdAt    DateTime      @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+model Announcement {
+  id            String             @id @default(cuid())
+  title         String
+  body          String
+  imageId       String?
+  scope         AnnouncementScope
+  clubId        String?
+  club          Club?              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  status        AnnouncementStatus @default(DRAFT)
+  publishedAt   DateTime?
+  authorUserId  String?
+  authorUser    User?              @relation("AnnouncementAuthorUser", fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorAdminId String?
+  isDemo        Boolean            @default(false)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([clubId])
+  @@index([isDemo])
+}
+
+model ClubEvent {
+  id           String   @id @default(cuid())
+  clubId       String
+  club         Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  title        String
+  startsAt     DateTime
+  locationNote String?
+  description  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([clubId, startsAt])
+}
+
+model Tournament {
+  id           String                @id @default(cuid())
+  name         String
+  clubId       String?
+  club         Club?                 @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  eventDate    DateTime
+  format       String
+  tieBreak     TieBreakMode          @default(SHARED_RANK_SKIP)
+  awardInfo    String?
+  status       TournamentStatus      @default(SCHEDULED)
+  isDemo       Boolean               @default(false)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  participants TournamentParticipant[]
+  results      TournamentResult[]
+
+  @@index([eventDate])
+  @@index([clubId])
+  @@index([isDemo])
+}
+
+model TournamentParticipant {
+  id           String            @id @default(cuid())
+  tournamentId String
+  tournament   Tournament        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  userId       String?
+  displayName  String
+  createdAt    DateTime          @default(now())
+  result       TournamentResult?
+
+  @@unique([tournamentId, displayName])
+  @@index([tournamentId])
+}
+
+model TournamentResult {
+  id               String                @id @default(cuid())
+  tournamentId     String
+  tournament       Tournament            @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  participantId    String                @unique
+  participant      TournamentParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  score            Int
+  rank             Int?
+  note             String?
+  enteredByAdminId String?
+  enteredByUserId  String?
+  enteredByUser    User?                 @relation("ScoreEnteredByUser", fields: [enteredByUserId], references: [id], onDelete: SetNull)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@index([tournamentId, rank])
+}
+
+model QrCode {
+  id        String    @id @default(cuid())
+  storeId   String
+  label     String
+  tokenHash String    @unique
+  tokenSeal String
+  revokedAt DateTime?
+  isActive  Boolean   @default(true)
+  isDemo    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  @@index([storeId, isActive])
+}
+
+model AdminAuditLog {
+  id         String     @id @default(cuid())
+  adminId    String?
+  admin      AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime   @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model ImageAsset {
+  id          String   @id @default(cuid())
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+}
+
+model RewardEvent {
+  id               String            @id @default(cuid())
+  title            String
+  startsOn         String
+  endsOn           String
+  applyMonth       String?
+  scope            RewardScope       @default(ALL)
+  minActiveMembers Int               @default(5)
+  payoutMode       RewardPayoutMode  @default(HIGHEST_ONLY)
+  confirmMode      RewardConfirmMode @default(INSTANT)
+  allowDuplicate   Boolean           @default(false)
+  displayPublic    Boolean           @default(true)
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  clubs            RewardEventClub[]
+  tiers            RewardTier[]
+  achievements     RewardAchievement[]
+
+  @@index([isActive, startsOn, endsOn])
+}
+
+model RewardEventClub {
+  eventId String
+  clubId  String
+  event   RewardEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  club    Club        @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, clubId])
+}
+
+model RewardTier {
+  id           String              @id @default(cuid())
+  eventId      String
+  event        RewardEvent         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  targetCount  Int
+  rewardName   String
+  description  String              @default("")
+  imageId      String?
+  quantity     Int                 @default(1)
+  validityDays Int?
+  sortOrder    Int                 @default(0)
+  achievements RewardAchievement[]
+
+  @@index([eventId, targetCount])
+}
+
+model RewardAchievement {
+  id               String                   @id @default(cuid())
+  clubId           String
+  club             Club                     @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  eventId          String
+  event            RewardEvent              @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  periodKey        String
+  tierId           String
+  tier             RewardTier               @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  status           RewardAchievementStatus  @default(ACHIEVED)
+  achievedCheckins Int
+  achievedAt       DateTime                 @default(now())
+  snapshot         Json
+  expiresAt        DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  payouts          RewardPayout[]
+
+  @@unique([clubId, eventId, periodKey, tierId])
+  @@index([periodKey, status])
+  @@index([clubId, periodKey])
+}
+
+model RewardPayout {
+  id                 String            @id @default(cuid())
+  achievementId      String
+  achievement        RewardAchievement @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+  recipientName      String
+  processedByAdminId String
+  processedAt        DateTime          @default(now())
+  memo               String            @default("")
+  cancelledAt        DateTime?
+  cancelReason       String?
+  createdAt          DateTime          @default(now())
+  history            RewardPayoutHistory[]
+
+  @@index([achievementId])
+}
+
+model RewardPayoutHistory {
+  id        String       @id @default(cuid())
+  payoutId  String
+  payout    RewardPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  action    String
+  adminId   String?
+  detail    Json?
+  createdAt DateTime     @default(now())
+
+  @@index([payoutId, createdAt])
+}
+
+model DisplayEvent {
+  id               Int              @id @default(autoincrement())
+  type             DisplayEventType
+  clubKey          String
+  clubName         String
+  monthCheckins    Int
+  remainingToNext  Int?
+  rewardName       String?
+  tierTarget       Int?
+  occurredAt       DateTime         @default(now())
+
+  @@index([occurredAt])
+}
+
+model DisplayDevice {
+  deviceId      String   @id
+  label         String   @default("")
+  adminLabel    String   @default("")
+  unit          String   @default("")
+  screen        String   @default("")
+  mode          String   @default("")
+  lastDataAt    DateTime?
+  lastContactAt DateTime @default(now())
+  clientVersion String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model DisplayCommand {
+  id         String             @id @default(cuid())
+  deviceId   String?
+  type       DisplayCommandType
+  createdAt  DateTime           @default(now())
+  ackedAt    DateTime?
+  ackedBy    String?
+
+  @@index([ackedAt, createdAt])
+}
+
+model MemberRewardRule {
+  id String @id @default(cuid())
+  name String
+  quantity Int
+  unit String
+  target Int
+  monthly Boolean
+  recurring Boolean
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  grants MemberGrant[]
+}
+
+model MemberGrant {
+  id String @id @default(cuid())
+  ruleId String
+  rule MemberRewardRule @relation(fields: [ruleId], references: [id])
+  userId String
+  period String
+  milestone Int
+  createdAt DateTime @default(now())
+  paidAt DateTime?
+  paidBy String?
+  cancelled Boolean @default(false)
+  @@unique([ruleId,userId,period,milestone])
+  @@index([userId,createdAt])
+}
+
+model StoreMemberLink {
+  userId String @id
+  storeMemberId Int @unique
+  approvedBy String
+  createdAt DateTime @default(now())
+}

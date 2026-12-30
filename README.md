@@ -1,3 +1,7 @@
+# 일산 가자 24시 스크린 골프 통합 검토 브랜치
+
+[전환 및 검증 절차](docs/unified-cutover.md) · 아래는 통합 이전 기록입니다.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
