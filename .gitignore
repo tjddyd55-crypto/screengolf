@@ -12,9 +12,6 @@
 
 # testing
 /coverage
-/test-results/
-/playwright-report/
-/e2e-screenshots/
 
 # next.js
 /.next/
@@ -46,7 +43,6 @@ next-env.d.ts
 # local database
 /data/store.db
 /data/store.db-*
-/data/e2e-expiry-sms/
 
 # ranking snapshot cache
 /data/monthly-ranking-snapshots.json

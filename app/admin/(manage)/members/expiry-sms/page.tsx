@@ -288,6 +288,8 @@ export default function MemberExpirySmsSettingsPage() {
       <p className={styles.formHint}>
         기본값은 OFF입니다. 저장과 발송은 분리되어 있으며, {smsMode}
       </p>
+      <div className={styles.expirySmsSettingsLayout}>
+      <div className={styles.expirySmsSettingsLeft}>
       {message ? (
         <div className={`${styles.message} ${styles.messageSuccess}`}>{message}</div>
       ) : null}
@@ -307,6 +309,11 @@ export default function MemberExpirySmsSettingsPage() {
             />
             자동 발송 {settings.enabled ? "ON" : "OFF"}
           </label>
+          <p className={styles.formHint}>
+            같은 날 따라잡기: 예를 들어 10:00 규칙인데 13:00에 ON으로 바꾸면, 오늘
+            대상은 다음 스케줄러 주기(약 1분)에 한 번만 발송됩니다. 전날 이전
+            대상은 보내지 않습니다. 따라잡기 분이 0이면 당일 종료까지 허용합니다.
+          </p>
         </div>
         <div className={styles.expirySmsGrid}>
           <div className={styles.formGroup}>
@@ -427,8 +434,10 @@ export default function MemberExpirySmsSettingsPage() {
           저장
         </button>
       </form>
+      </div>
 
-      <div className={styles.panel} style={{ marginTop: 16 }}>
+      <div className={styles.expirySmsSettingsRight}>
+      <div className={styles.panel}>
         <div className={styles.pageHeader}>
           <h3>발송 규칙</h3>
           <button
@@ -632,7 +641,7 @@ export default function MemberExpirySmsSettingsPage() {
           </button>
         </div>
         {preview ? (
-          <div className={styles.messagePreview}>
+          <div className={styles.expirySmsPhonePreview}>
             {preview.rendered.ok ? (
               <>
                 <pre>{preview.rendered.message}</pre>
@@ -671,6 +680,8 @@ export default function MemberExpirySmsSettingsPage() {
         >
           테스트 발송
         </button>
+      </div>
+      </div>
       </div>
 
       {confirmOpen ? (

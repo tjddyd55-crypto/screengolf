@@ -2359,7 +2359,66 @@
   min-width: 160px;
 }
 
+.expirySmsSettingsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.expirySmsPhonePreview {
+  width: min(100%, 360px);
+  margin: 12px 0;
+  padding: 18px 16px 14px;
+  border-radius: 28px;
+  border: 8px solid #0b1220;
+  background: #111827;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.expirySmsPhonePreview pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #f8fafc;
+}
+
+.expirySmsHistoryList {
+  display: grid;
+  gap: 12px;
+}
+
+.expirySmsHistoryCard {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.expirySmsHistoryTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.expirySmsHistoryBody {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 8px 0;
+}
+
 @media (max-width: 768px) {
+  .expirySmsSettingsLayout {
+    grid-template-columns: 1fr;
+  }
+
   .expirySmsGrid {
     grid-template-columns: 1fr;
   }

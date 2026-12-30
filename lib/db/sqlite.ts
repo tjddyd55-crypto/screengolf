@@ -21,6 +21,7 @@ export function getDb(): Database.Database {
     db.pragma("journal_mode = WAL")
     db.pragma("foreign_keys = ON")
     initializeSchema(db)
+    migrateMemberExpirySmsIfNeeded(db)
   }
   return db
 }
@@ -554,9 +555,6 @@ function initializeSchema(database: Database.Database): void {
 
   // singleton seed 이후 Display Unit 이관 (idempotent)
   migrateDisplayUnitsIfNeeded(database)
-
-  // 정액회원 만기 자동문자 (추가형). PR #2 동호회 마이그레이션과 테이블명이 겹치지 않는다.
-  migrateMemberExpirySmsIfNeeded(database)
 }
 
 function migrateGoogleContactsIfNeeded(database: Database.Database): void {

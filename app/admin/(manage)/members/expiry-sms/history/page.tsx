@@ -33,6 +33,7 @@ export default function MemberExpirySmsHistoryPage() {
   const [rows, setRows] = useState<LogRow[]>([])
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
+  const [pendingResend, setPendingResend] = useState<LogRow | null>(null)
 
   async function load(nextStatus: string = status) {
     const res = await fetch(
@@ -70,8 +71,10 @@ export default function MemberExpirySmsHistoryPage() {
     return () => window.clearTimeout(timer)
   }, [status])
 
-  async function resend(sendId: number) {
-    if (!window.confirm("관리자 확인 후 이 건만 재발송합니다. 계속할까요?")) return
+  async function confirmResend() {
+    if (!pendingResend?.send_id) return
+    const sendId = pendingResend.send_id
+    setPendingResend(null)
     const res = await fetch("/api/admin/member-expiry-sms/resend", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -113,61 +116,78 @@ export default function MemberExpirySmsHistoryPage() {
       {error ? (
         <div className={`${styles.message} ${styles.messageError}`}>{error}</div>
       ) : null}
-      <div className={`${styles.panel} ${styles.tableWrap}`}>
-        <table className={`${styles.table} ${styles.expirySmsTable}`}>
-          <thead>
-            <tr>
-              <th>일시</th>
-              <th>회원명</th>
-              <th>연락처</th>
-              <th>요금제</th>
-              <th>만기일</th>
-              <th>규칙</th>
-              <th>내용</th>
-              <th>유형</th>
-              <th>상태</th>
-              <th>사유</th>
-              <th>재발송</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={11}>발송 내역이 없습니다.</td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={row.id}>
-                  <td data-label="일시">{row.created_at}</td>
-                  <td data-label="회원명">{row.member_name ?? "-"}</td>
-                  <td data-label="연락처">{row.phone ?? "-"}</td>
-                  <td data-label="요금제">{row.plan_name ?? "-"}</td>
-                  <td data-label="만기일">{row.expiry_date ?? "-"}</td>
-                  <td data-label="규칙">{row.rule_name ?? "-"}</td>
-                  <td data-label="내용">{row.message_body ?? "-"}</td>
-                  <td data-label="유형">{row.message_type ?? "-"}</td>
-                  <td data-label="상태">{STATUS_LABEL[row.status] ?? row.status}</td>
-                  <td data-label="사유">{row.error_message ?? "-"}</td>
-                  <td data-label="재발송">
-                    {row.send_id &&
-                    (row.status === "failed" || row.status === "unknown") ? (
-                      <button
-                        type="button"
-                        className={`${styles.btn} ${styles.btnSecondary}`}
-                        onClick={() => void resend(row.send_id!)}
-                      >
-                        확인 후 재발송
-                      </button>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+
+      <div className={styles.expirySmsHistoryList}>
+        {rows.length === 0 ? (
+          <div className={styles.panel}>발송 내역이 없습니다.</div>
+        ) : (
+          rows.map((row) => {
+            const canResend =
+              Boolean(row.send_id) &&
+              (row.status === "failed" || row.status === "unknown")
+            return (
+              <article key={row.id} className={styles.expirySmsHistoryCard}>
+                <div className={styles.expirySmsHistoryTop}>
+                  <strong>{row.member_name ?? "-"}</strong>
+                  <span>{STATUS_LABEL[row.status] ?? row.status}</span>
+                </div>
+                <p>
+                  {row.created_at} · {row.phone ?? "-"} · {row.plan_name ?? "-"} ·
+                  만기 {row.expiry_date ?? "-"}
+                </p>
+                <p>
+                  규칙: {row.rule_name ?? "-"} · 유형: {row.message_type ?? "-"}
+                </p>
+                {row.message_body ? (
+                  <pre className={styles.expirySmsHistoryBody}>{row.message_body}</pre>
+                ) : null}
+                {row.error_message ? <p>사유: {row.error_message}</p> : null}
+                {canResend ? (
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={() => setPendingResend(row)}
+                  >
+                    확인 후 재발송
+                  </button>
+                ) : null}
+              </article>
+            )
+          })
+        )}
       </div>
+
+      {pendingResend ? (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal}>
+            <h3 className={styles.modalTitle}>재발송 확인</h3>
+            {pendingResend.status === "unknown" ? (
+              <p>
+                이 건은 확인 필요 상태입니다. 원래 문자가 이미 도착했을 수 있습니다.
+                알리고 발송 결과를 확인한 뒤에만 재발송하세요.
+              </p>
+            ) : (
+              <p>실패한 이 건만 관리자 확인 후 다시 보냅니다.</p>
+            )}
+            <div className={styles.buttonRow}>
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnPrimary}`}
+                onClick={() => void confirmResend()}
+              >
+                확인하고 재발송
+              </button>
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                onClick={() => setPendingResend(null)}
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }

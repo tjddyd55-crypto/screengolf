@@ -64,13 +64,64 @@ async function seed(request: {
 function seedHistoryRows() {
   const dbPath = path.join(process.cwd(), "data/e2e-expiry-sms/store.db")
   const db = new Database(dbPath)
-  const insert = db.prepare(
-    `INSERT INTO member_expiry_sms_logs (
+  const insertSend = db.prepare(
+    `INSERT INTO member_expiry_sms_sends (
        member_id, expiry_date, rule_id, status, phone, member_name, plan_name,
-       rule_name, message_body, message_type, exclusion_reason, error_message, dry_run
-     ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+       rule_name, message_body, message_type, error_message, dry_run
+     ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
   )
-  insert.run(
+  const insertLog = db.prepare(
+    `INSERT INTO member_expiry_sms_logs (
+       send_id, member_id, expiry_date, rule_id, status, phone, member_name, plan_name,
+       rule_name, message_body, message_type, exclusion_reason, error_message, dry_run
+     ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+  )
+
+  const sentId = Number(
+    insertSend.run(
+      1,
+      "2027-01-02",
+      "sent",
+      "01011112222",
+      "김오전",
+      "오전정액",
+      "만기 3일 전 안내",
+      "김오전님 안녕하세요. 만기 안내 테스트",
+      "LMS",
+      null,
+    ).lastInsertRowid,
+  )
+  const failedId = Number(
+    insertSend.run(
+      2,
+      "2027-01-02",
+      "failed",
+      "01033334444",
+      "이야간",
+      "야간정액",
+      "만기 3일 전 안내",
+      null,
+      null,
+      "필수 치환 값 누락: 계좌번호",
+    ).lastInsertRowid,
+  )
+  const unknownId = Number(
+    insertSend.run(
+      1,
+      "2027-01-03",
+      "unknown",
+      "01011112222",
+      "김오전",
+      "오전정액",
+      "만기 3일 전 안내",
+      "김오전님 안녕하세요.",
+      "SMS",
+      "알리고 응답을 확인하지 못했습니다. 자동 재발송하지 않습니다.",
+    ).lastInsertRowid,
+  )
+
+  insertLog.run(
+    sentId,
     1,
     "2027-01-02",
     "sent",
@@ -83,7 +134,8 @@ function seedHistoryRows() {
     null,
     null,
   )
-  insert.run(
+  insertLog.run(
+    failedId,
     2,
     "2027-01-02",
     "failed",
@@ -96,7 +148,8 @@ function seedHistoryRows() {
     "missing_template_value",
     "필수 치환 값 누락: 계좌번호",
   )
-  insert.run(
+  insertLog.run(
+    null,
     3,
     "2027-01-02",
     "excluded",
@@ -109,9 +162,10 @@ function seedHistoryRows() {
     "opt_out",
     "개별 수신 제외",
   )
-  insert.run(
+  insertLog.run(
+    unknownId,
     1,
-    "2027-01-02",
+    "2027-01-03",
     "unknown",
     "01011112222",
     "김오전",
@@ -152,6 +206,7 @@ test("admin expiry sms screens render and stay usable", async ({ page, request }
   await page.goto("/admin/members/expiry-sms", { waitUntil: "domcontentloaded" })
   await expect(page.getByRole("heading", { name: "만기 자동문자 설정" })).toBeVisible()
   await expect(page.getByText("자동 발송 OFF")).toBeVisible()
+  await expect(page.getByText("같은 날 따라잡기: 예를 들어")).toBeVisible()
   await page.getByLabel("실제 회원").selectOption({ index: 1 })
   await page.getByRole("button", { name: "미리보기" }).click()
   await expect(page.getByText("바이트")).toBeVisible()
@@ -173,6 +228,7 @@ test("admin expiry sms screens render and stay usable", async ({ page, request }
     waitUntil: "domcontentloaded",
   })
   await expect(page.getByRole("heading", { name: "발송 예정" })).toBeVisible()
+  await expect(page.getByText("다음 스케줄러")).toBeVisible()
   await expect(page.getByRole("cell", { name: "김오전", exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: /오늘/ })).toBeVisible()
   await expect(page.getByRole("button", { name: /내일/ })).toBeVisible()
@@ -187,10 +243,18 @@ test("admin expiry sms screens render and stay usable", async ({ page, request }
     waitUntil: "domcontentloaded",
   })
   await expect(page.getByRole("heading", { name: "만기 자동문자 발송 내역" })).toBeVisible()
-  await expect(page.getByRole("cell", { name: "성공", exact: true })).toBeVisible()
-  await expect(page.getByRole("cell", { name: "실패", exact: true })).toBeVisible()
-  await expect(page.getByRole("cell", { name: "제외", exact: true })).toBeVisible()
-  await expect(page.getByRole("cell", { name: "확인 필요", exact: true })).toBeVisible()
+  await expect(page.locator("article span").filter({ hasText: /^성공$/ })).toBeVisible()
+  await expect(page.locator("article span").filter({ hasText: /^실패$/ })).toBeVisible()
+  await expect(page.locator("article span").filter({ hasText: /^제외$/ })).toBeVisible()
+  await expect(page.locator("article span").filter({ hasText: /^확인 필요$/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: "확인 후 재발송" }).first()).toBeVisible()
+  await page.getByRole("button", { name: "확인 후 재발송" }).first().click()
+  await expect(page.getByRole("heading", { name: "재발송 확인" })).toBeVisible()
+  await page.screenshot({
+    path: path.join(ARTIFACT_DIR, "history-resend-confirm-pc-1440.png"),
+    fullPage: true,
+  })
+  await page.getByRole("button", { name: "취소" }).click()
   await page.screenshot({
     path: path.join(ARTIFACT_DIR, "history-pc-1440.png"),
     fullPage: true,
