@@ -5,7 +5,7 @@ import { acceptInvitation, benefitGate, issueInvitation, setClubStatus, createCl
 import { registerMember } from "@/server/members";
 import { performCheckIn } from "@/server/checkin";
 import { claimBenefit } from "@/server/benefits";
-import { ensureDefaultSettings } from "@/server/settings";
+import { ensureDefaultSettings, updateSettings } from "@/server/settings";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { ADMIN_COOKIE, MEMBER_COOKIE } from "@/server/auth/cookie-names";
 const cookies = vi.hoisted(() => new Map<string, string>());
@@ -34,6 +34,7 @@ beforeEach(async () => {
   cookies.clear();
   await prisma.$executeRawUnsafe('TRUNCATE "Club", "User", "AdminUser", "AppSetting", "InventoryItem", "BenefitType", "QrCode", "ClubApplicationAttempt" CASCADE');
   await ensureDefaultSettings();
+  await updateSettings({ benefitEnabled: true });
   adminId = (await prisma.adminUser.create({ data: { username: "clubs_admin", passwordHash: "unused", name: "관리자" } })).id;
 });
 

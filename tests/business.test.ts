@@ -9,7 +9,7 @@ import { changeStock, createInventoryItem } from "@/server/inventory";
 import { registerMember, setUserStatus } from "@/server/members";
 import { saveAnnouncement } from "@/server/announcements";
 import { canReadTournament } from "@/server/tournaments";
-import { ensureDefaultSettings } from "@/server/settings";
+import { ensureDefaultSettings, updateSettings } from "@/server/settings";
 import { loadStats } from "@/server/stats";
 import { saveTournamentScore } from "@/server/tournaments";
 import { sha256 } from "@/lib/crypto";
@@ -45,6 +45,7 @@ const TABLES = [
 beforeEach(async () => {
   await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} RESTART IDENTITY CASCADE`);
   await ensureDefaultSettings();
+  await updateSettings({ benefitEnabled: true });
 });
 
 async function user(phone: string, name: string) {
@@ -373,4 +374,22 @@ describe("권한과 재고, 통계", () => {
     expect(await canViewClubDetails(applicant.id, club.id)).toBe(true);
     expect(JSON.stringify(await listPublicMembers(club.id))).not.toContain("010");
   });
+});
+
+it("credits one personal reward for simultaneous general member check-ins with daily gifts off", async () => {
+  await updateSettings({ benefitEnabled: false });
+  const member = await user("01055554444", "General");
+  await openQr();
+  const rule = await prisma.memberRewardRule.create({
+    data: { name: "Coupon", quantity: 1, unit: "ticket", target: 1, monthly: false, recurring: true },
+  });
+  try {
+    const attempts = await Promise.all([1, 2].map(() => performCheckIn({ userId: member.id, qrToken: "qr-token" })));
+    expect(attempts.filter(result => result.ok)).toHaveLength(1);
+    expect(await prisma.memberGrant.count({ where: { userId: member.id, ruleId: rule.id, cancelled: false } })).toBe(1);
+    expect((await claimBenefit({ userId: member.id, itemId: "disabled" })).ok).toBe(false);
+  } finally {
+    await prisma.memberGrant.deleteMany({ where: { ruleId: rule.id } });
+    await prisma.memberRewardRule.delete({ where: { id: rule.id } });
+  }
 });
