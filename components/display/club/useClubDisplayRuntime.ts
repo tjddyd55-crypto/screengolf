@@ -28,14 +28,19 @@ type ProxyResponse<T> = {
   stale?: boolean
   lastSuccessAt?: string | null
   error?: string | null
+  pairingRequired?: boolean
 }
 
 async function readProxy<T>(path: string, deviceId: string): Promise<ProxyResponse<T>> {
   const res = await fetch(path, {
     cache: "no-store",
+    credentials: "include",
     headers: { "X-Display-Device": deviceId },
   })
-  return (await res.json()) as ProxyResponse<T>
+  const json = (await res.json()) as ProxyResponse<T> & {
+    pairingRequired?: boolean
+  }
+  return { ...json, pairingRequired: json.pairingRequired || res.status === 401 }
 }
 
 export function useClubDisplayRuntime(input: {
@@ -52,6 +57,14 @@ export function useClubDisplayRuntime(input: {
   const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<QueuedDisplayEvent | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  const [pairingRequired, setPairingRequired] = useState(false)
+  const [pairingCode, setPairingCode] = useState<string | null>(null)
+  const [pairingLabel, setPairingLabel] = useState<string | null>(null)
+  const [pairingStatus, setPairingStatus] = useState("대기")
+  const [pairingError, setPairingError] = useState<string | null>(null)
+  const pairingRef = useRef<{ deviceId: string; pairingCode: string } | null>(
+    null,
+  )
 
   const cursorRef = useRef<EventCursorState>({ lastEventId: null, seenIds: [] })
   const queueRef = useRef<QueuedDisplayEvent[]>([])
@@ -104,7 +117,14 @@ export function useClubDisplayRuntime(input: {
   const loadQr = useCallback(async () => {
     try {
       const json = await readProxy<ClubQrPayload>("/api/club-display/qr", deviceId)
+      if (json.pairingRequired) {
+        setPairingRequired(true)
+        setQr(null)
+        setQrRefreshFailed(true)
+        return
+      }
       if (json.data) {
+        setPairingRequired(false)
         setQr(json.data)
         setQrRefreshFailed(false)
         setStale(Boolean(json.stale))
@@ -120,6 +140,94 @@ export function useClubDisplayRuntime(input: {
       setStale(true)
     }
   }, [deviceId])
+
+  const ensurePairing = useCallback(async () => {
+    if (pairingRef.current) return
+    const stored = window.sessionStorage.getItem("display-pairing")
+    if (stored) {
+      const parsed = JSON.parse(stored) as {
+        deviceId: string
+        pairingCode: string
+        label: string
+      }
+      pairingRef.current = {
+        deviceId: parsed.deviceId,
+        pairingCode: parsed.pairingCode,
+      }
+      setPairingCode(parsed.pairingCode)
+      setPairingLabel(parsed.label)
+      return
+    }
+    try {
+      const res = await fetch("/api/club-display/enroll/start", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          unitCode: input.unitCode,
+          label: `입구 ${input.unitCode}`,
+        }),
+      })
+      const json = (await res.json()) as {
+        success?: boolean
+        error?: string
+        data?: { deviceId: string; pairingCode: string; label: string }
+      }
+      if (!res.ok || !json.data) {
+        setPairingError(json.error ?? "등록을 시작하지 못했습니다.")
+        return
+      }
+      pairingRef.current = {
+        deviceId: json.data.deviceId,
+        pairingCode: json.data.pairingCode,
+      }
+      window.sessionStorage.setItem(
+        "display-pairing",
+        JSON.stringify({
+          deviceId: json.data.deviceId,
+          pairingCode: json.data.pairingCode,
+          label: json.data.label,
+        }),
+      )
+      setPairingCode(json.data.pairingCode)
+      setPairingLabel(json.data.label)
+      setPairingStatus("관리자 승인 대기")
+      setPairingError(null)
+    } catch {
+      setPairingError("등록 서버에 연결하지 못했습니다.")
+    }
+  }, [input.unitCode])
+
+  const claimPairing = useCallback(async () => {
+    const current = pairingRef.current
+    if (!current) return
+    try {
+      const res = await fetch("/api/club-display/enroll/claim", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(current),
+      })
+      const json = (await res.json()) as {
+        success?: boolean
+        data?: { status?: string }
+        error?: string
+      }
+      if (json.data?.status === "approved") {
+        setPairingRequired(false)
+        setPairingStatus("승인됨")
+        pairingRef.current = null
+        window.sessionStorage.removeItem("display-pairing")
+        await loadQr()
+        return
+      }
+      if (!res.ok) {
+        setPairingError(json.error ?? "등록 코드를 확인할 수 없습니다.")
+      }
+    } catch {
+      setPairingError("승인 상태를 확인하지 못했습니다.")
+    }
+  }, [loadQr])
 
   const loadRanking = useCallback(async () => {
     try {
@@ -193,6 +301,7 @@ export function useClubDisplayRuntime(input: {
     try {
       const res = await fetch("/api/club-display/heartbeat", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           deviceId,
@@ -232,7 +341,14 @@ export function useClubDisplayRuntime(input: {
       timers.push(id)
     }
 
-    if (input.mode === "club_qr") start(() => void loadQr(), QR_POLL_MS)
+    if (input.mode === "club_qr") {
+      start(() => void loadQr(), QR_POLL_MS)
+      start(() => {
+        if (pairingRequired) {
+          void ensurePairing().then(() => claimPairing())
+        }
+      }, 3000)
+    }
     if (input.mode === "club_ranking") {
       start(() => void loadRanking(), DATA_POLL_MS)
       start(() => void loadEvents(), EVENT_POLL_MS)
@@ -256,6 +372,9 @@ export function useClubDisplayRuntime(input: {
     loadRewards,
     reloadToken,
     sendHeartbeat,
+    pairingRequired,
+    ensurePairing,
+    claimPairing,
   ])
 
   useEffect(() => {
@@ -295,5 +414,10 @@ export function useClubDisplayRuntime(input: {
     qrRefreshFailed,
     lastSuccessAt,
     overlay,
+    pairingRequired,
+    pairingCode,
+    pairingLabel,
+    pairingStatus,
+    pairingError,
   }
 }

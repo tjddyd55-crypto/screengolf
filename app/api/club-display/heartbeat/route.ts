@@ -5,13 +5,26 @@ import {
   upsertDeviceHeartbeat,
 } from "@/lib/db/display-devices"
 import { postClubHeartbeat } from "@/lib/club-display/client"
+import {
+  authenticateDisplayRequest,
+  deviceCookieOptions,
+  readDeviceCredentialFromRequest,
+} from "@/lib/display/device-auth"
+import { DEVICE_COOKIE_NAME } from "@/lib/display/device-crypto"
 
 export const dynamic = "force-dynamic"
 
 export async function POST(request: Request) {
   try {
+    const device = authenticateDisplayRequest(request)
+    if (!device) {
+      return NextResponse.json(
+        { success: false, error: "승인된 전광판 기기가 아닙니다." },
+        { status: 401 },
+      )
+    }
+
     const body = (await request.json()) as {
-      deviceId?: string
       unitCode?: string
       screen?: string
       mode?: string
@@ -22,21 +35,13 @@ export async function POST(request: Request) {
       ackCommandIds?: number[]
     }
 
-    const deviceId = body.deviceId?.trim()
-    const unitCode = body.unitCode?.trim()
-    if (!deviceId || !unitCode) {
-      return NextResponse.json(
-        { success: false, error: "deviceId와 unitCode가 필요합니다." },
-        { status: 400 },
-      )
-    }
-
+    const unitCode = body.unitCode?.trim() || device.unit_code
     if (body.ackCommandIds?.length) {
-      ackDeviceCommands(deviceId, body.ackCommandIds)
+      ackDeviceCommands(device.id, body.ackCommandIds)
     }
 
     const heartbeat = upsertDeviceHeartbeat({
-      deviceId,
+      deviceId: device.id,
       unitCode,
       screen: body.screen ?? null,
       mode: body.mode ?? null,
@@ -47,19 +52,19 @@ export async function POST(request: Request) {
     })
 
     void postClubHeartbeat({
-      deviceId,
+      deviceId: device.id,
       screen: body.screen ?? unitCode,
       mode: body.mode ?? "unknown",
       lastDataAt: body.lastDataAt ?? null,
       clientVersion: body.clientVersion ?? "club-display-1",
     })
 
-    const commands = listPendingDeviceCommands(deviceId).map((command) => ({
+    const commands = listPendingDeviceCommands(device.id).map((command) => ({
       id: command.id,
       type: command.command_type,
     }))
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: {
         heartbeat,
@@ -67,6 +72,15 @@ export async function POST(request: Request) {
         monitorPowerKnown: false,
       },
     })
+    const credential = readDeviceCredentialFromRequest(request)
+    if (credential) {
+      response.cookies.set(
+        DEVICE_COOKIE_NAME,
+        credential,
+        deviceCookieOptions(request),
+      )
+    }
+    return response
   } catch (error) {
     console.error("[club-display/heartbeat] POST failed:", error)
     return NextResponse.json(

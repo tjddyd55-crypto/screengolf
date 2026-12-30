@@ -710,6 +710,40 @@ function createClubDisplaySupportTables(database: Database.Database): void {
 
     CREATE INDEX IF NOT EXISTS idx_display_device_commands_pending
       ON display_device_commands(device_id, acked_at);
+
+    CREATE TABLE IF NOT EXISTS display_enrolled_devices (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      unit_code TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'revoked')),
+      pairing_code_hash TEXT,
+      pairing_expires_at TEXT,
+      pairing_attempts INTEGER NOT NULL DEFAULT 0,
+      credential_hash TEXT,
+      credential_expires_at TEXT,
+      credential_claimed INTEGER NOT NULL DEFAULT 0,
+      last_seen_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS display_device_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      device_id TEXT,
+      action TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      detail TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS display_pairing_rate (
+      rate_key TEXT PRIMARY KEY,
+      window_started_at TEXT NOT NULL,
+      attempt_count INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_display_enrolled_devices_status
+      ON display_enrolled_devices(status, unit_code);
   `)
 }
 

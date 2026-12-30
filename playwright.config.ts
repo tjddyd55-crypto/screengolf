@@ -17,6 +17,7 @@ export default defineConfig({
     env: {
       ...process.env,
       CLUB_API_USE_MOCK: "1",
+      ADMIN_PASSWORD: "e2e-admin-password",
       DATA_DIR: "/tmp/screengolf-e2e-data",
       STORE_DB_PATH: "/tmp/screengolf-e2e-data/store.db",
     },

@@ -60,7 +60,7 @@ test.describe("existing display URLs", () => {
     await expect(page.getByText("우리 매장 순위")).toBeVisible({ timeout: 20_000 })
   })
 
-  test("admin can show club_qr on the existing display-1 URL", async ({
+  test("unenrolled browsers cannot see the live QR", async ({
     page,
     request,
   }) => {
@@ -72,6 +72,59 @@ test.describe("existing display URLs", () => {
     )
     await applyScene(request, sceneId, "display-1")
 
+    const qr = await request.get("/api/club-display/qr")
+    const body = await qr.text()
+    expect(qr.status()).toBe(401)
+    expect(body).not.toContain("checkinUrl")
+    expect(body).not.toContain("token")
+
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto(DISPLAY_1)
+    await expect(page.getByText("입구 전광판 등록이 필요합니다")).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByTestId("pairing-code")).toBeVisible()
+    await expect(page.getByText("방문하셨다면 QR 체크인!")).toHaveCount(0)
+    await saveShot(page, "pairing-screen-1920x1080.png")
+  })
+
+  test("approved device can show club_qr and revoked device loses it", async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto(DISPLAY_1)
+    await expect(page.getByTestId("pairing-code")).toBeVisible({ timeout: 20_000 })
+
+    const login = await request.post("/api/admin/auth/login", {
+      data: { password: "e2e-admin-password" },
+    })
+    expect(login.ok()).toBeTruthy()
+
+    const list = await request.get("/api/admin/display-enrollments")
+    const listJson = (await list.json()) as {
+      data?: { devices: Array<{ id: string; status: string }> }
+    }
+    const pending = listJson.data?.devices.find((device) => device.status === "pending")
+    expect(pending?.id).toBeTruthy()
+
+    await page.goto("/admin/display-devices")
+    await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
+    await page.getByRole("button", { name: "확인" }).click()
+    await expect(page.getByText("QR 기기 등록")).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText("pending").first()).toBeVisible()
+    await saveShot(page, "admin-devices-pending-1920x1080.png")
+
+    const approve = await request.post(
+      `/api/admin/display-enrollments/${pending!.id}`,
+      { data: { action: "approve" } },
+    )
+    expect(approve.ok()).toBeTruthy()
+
+    await page.goto("/admin/display-devices")
+    await expect(page.getByText("approved")).toBeVisible({ timeout: 20_000 })
+    await saveShot(page, "admin-devices-approved-1920x1080.png")
+
     for (const size of [
       { width: 1366, height: 768 },
       { width: 1920, height: 1080 },
@@ -79,13 +132,23 @@ test.describe("existing display URLs", () => {
     ]) {
       await page.setViewportSize(size)
       await page.goto(DISPLAY_1)
-      await expect(page.getByText("일산 가자 24시 스크린 골프")).toBeVisible({
+      await expect(page.getByText("방문하셨다면 QR 체크인!")).toBeVisible({
         timeout: 20_000,
       })
-      await expect(page.getByText("방문하셨다면 QR 체크인!")).toBeVisible()
       await expect(page.locator("body")).not.toContainText("오전")
       await saveShot(page, `club-qr-${size.width}x${size.height}.png`)
     }
+
+    const revoke = await request.post(
+      `/api/admin/display-enrollments/${pending!.id}`,
+      { data: { action: "revoke" } },
+    )
+    expect(revoke.ok()).toBeTruthy()
+    await page.goto(DISPLAY_1)
+    await expect(page.getByText("입구 전광판 등록이 필요합니다")).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByText("방문하셨다면 QR 체크인!")).toHaveCount(0)
   })
 
   test("admin can show club ranking and rewards on the existing display-2 URL", async ({
@@ -105,6 +168,8 @@ test.describe("existing display URLs", () => {
     await expect(page.getByText("동호회 체크인 순위")).toBeVisible({
       timeout: 20_000,
     })
+    await expect(page.getByText("축하합니다!")).toBeVisible({ timeout: 20_000 })
+    await saveShot(page, "club-achievement-1920x1080.png")
     await expect(page.getByText("일산골프사랑 +1회")).toBeVisible({
       timeout: 20_000,
     })

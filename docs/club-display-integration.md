@@ -47,6 +47,11 @@ B 공개 프록시:
   - display-1: `/store/monthly-ranking-display`
   - display-2: `/store/monthly-ranking-display-2`
 - 관리자가 `club_qr` Scene을 display-1에 적용하면 같은 display-1 주소에 QR이 나온다.
+- 실시간 QR과 `/api/club-display/qr`는 관리자가 승인한 입구 PC만 받을 수 있다.
+- 미등록 브라우저는 QR 대신 일회용 등록 코드를 보여 준다.
+- `club_ranking`과 `club_rewards`는 개인정보가 없어 공개 송출을 유지한다.
+- 하트비트와 원격 명령은 승인된 기기 쿠키로만 동작한다.
+- `CLUB_API_KEY`는 기기 쿠키와 완전히 분리되며 브라우저에 내려가지 않는다.
 - 관리자가 display-2 자동 순환을 켜면 같은 display-2 주소에서 순환한다.
 - 새 전광판 URL을 매장 PC가 열 필요는 없다.
 - 마이그레이션은 CHECK 제약 확장과 신규 테이블 추가만 수행하며, 현재 송출 Scene은 바꾸지 않는다.

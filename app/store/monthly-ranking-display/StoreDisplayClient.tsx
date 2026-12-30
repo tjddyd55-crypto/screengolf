@@ -11,6 +11,7 @@ import ClubQrDisplay from "@/components/display/club/ClubQrDisplay"
 import ClubRankingDisplay from "@/components/display/club/ClubRankingDisplay"
 import ClubRewardsDisplay from "@/components/display/club/ClubRewardsDisplay"
 import ClubEventOverlay from "@/components/display/club/ClubEventOverlay"
+import ClubQrPairingScreen from "@/components/display/club/ClubQrPairingScreen"
 import { useClubDisplayRuntime } from "@/components/display/club/useClubDisplayRuntime"
 import { resolveRotationIndex } from "@/lib/club-display/rotation"
 import type { DisplayRotationPayload } from "@/lib/display/types"
@@ -191,6 +192,16 @@ export default function StoreDisplayClient({
   void rotationTick
 
   if (activeMode === "club_qr") {
+    if (clubRuntime.pairingRequired) {
+      return (
+        <ClubQrPairingScreen
+          pairingCode={clubRuntime.pairingCode}
+          label={clubRuntime.pairingLabel}
+          status={clubRuntime.pairingStatus}
+          error={clubRuntime.pairingError}
+        />
+      )
+    }
     return (
       <ClubQrDisplay
         qr={clubRuntime.qr}
