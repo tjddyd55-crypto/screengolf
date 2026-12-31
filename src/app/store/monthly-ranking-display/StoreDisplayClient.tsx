@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { readBoard, keepSameMonth, type Board, type Feed } from "@/lib/sg-ranking/display-feed"
 import { formatHandicap } from "@/lib/format-handicap"
 import type { NoticeTheme } from "@/lib/admin/constants"
 import type { DisplayStatePayload } from "@/lib/display/types"
@@ -21,22 +22,6 @@ type RankedPlayer = {
   rank: number
   nickname: string
   handicap: number
-}
-
-type LastMonthResponse = {
-  success: boolean
-  year?: number
-  month?: number
-  data: RankedPlayer[]
-  message?: string
-}
-
-type CurrentMonthResponse = {
-  success: boolean
-  year?: number
-  month?: number
-  data: RankedPlayer[]
-  message?: string
 }
 
 type DisplayStateResponse = DisplayStatePayload & {
@@ -98,6 +83,49 @@ type StoreDisplayClientProps = {
   unitCode?: string
 }
 
+function watchRanking(feed: Feed, update: React.Dispatch<React.SetStateAction<Board | null>>) {
+  const key = "gaja:golf:v1:" + feed
+  let stopped = false
+  let busy = false
+  const controller = new AbortController()
+  try {
+    const cached = readBoard(feed, JSON.parse(sessionStorage.getItem(key) ?? "null"))
+    if (cached) update(previous => previous ?? { ...cached, stale: true })
+  } catch { /* Storage may be unavailable on a kiosk. */ }
+
+  async function refresh() {
+    if (busy || stopped) return
+    busy = true
+    try {
+      const response = await fetch("/api/monthly-ranking/" + feed, {
+        cache: "no-store",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+      })
+      const board = response.ok ? readBoard(feed, await response.json()) : null
+      if (stopped) return
+      if (!board) {
+        update(previous => keepSameMonth(previous, feed))
+        return
+      }
+      update(board)
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ success: true, ...board }))
+      } catch { /* The in-memory ranking remains available. */ }
+    } catch {
+      if (!stopped) update(previous => keepSameMonth(previous, feed))
+    } finally {
+      busy = false
+    }
+  }
+  void refresh()
+  const timer = window.setInterval(refresh, 30000)
+  return () => {
+    stopped = true
+    controller.abort()
+    window.clearInterval(timer)
+  }
+}
+
 export default function StoreDisplayClient({
   stateApiPath = "/api/display-state",
   unitCode = "display-1",
@@ -106,9 +134,9 @@ export default function StoreDisplayClient({
     success: true,
     mode: "ranking",
   })
-  const [lastMonth, setLastMonth] = useState<LastMonthResponse | null>(null)
-  const [currentMonth, setCurrentMonth] =
-    useState<CurrentMonthResponse | null>(null)
+  const [lastBoard, setLastMonth] = useState<Board | null>(null)
+  const [currentBoard, setCurrentMonth] =
+    useState<Board | null>(null)
   const [rotationTick, setRotationTick] = useState(0)
   const now = useCurrentTime()
 
@@ -116,30 +144,11 @@ export default function StoreDisplayClient({
     try {
       const res = await fetch(stateApiPath, { cache: "no-store" })
       const json = (await res.json()) as DisplayStateResponse
-      setDisplayState(json)
+      if (res.ok && json.success && json.mode) setDisplayState(json)
     } catch (error) {
       console.error("[store-display] display-state 로딩 실패:", error)
     }
   }, [stateApiPath])
-
-  const fetchRankingData = useCallback(async () => {
-    try {
-      const [lastRes, currentRes] = await Promise.all([
-        fetch("/api/monthly-ranking/last-month", { cache: "no-store" }),
-        fetch("/api/monthly-ranking/current-month", { cache: "no-store" }),
-      ])
-
-      const [lastJson, currentJson] = await Promise.all([
-        lastRes.json() as Promise<LastMonthResponse>,
-        currentRes.json() as Promise<CurrentMonthResponse>,
-      ])
-
-      setLastMonth(lastJson)
-      setCurrentMonth(currentJson)
-    } catch (error) {
-      console.error("[store-display] 데이터 로딩 실패:", error)
-    }
-  }, [])
 
   const rotation = displayState.rotation
   const emergencyNoticeActive = Boolean(rotation?.emergencyNotice)
@@ -189,11 +198,11 @@ export default function StoreDisplayClient({
   useEffect(() => {
     if (activeMode !== "ranking") return
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
-    fetchRankingData()
-    const id = window.setInterval(fetchRankingData, 30000)
-    return () => window.clearInterval(id)
-  }, [activeMode, fetchRankingData])
+    const stop = (["current-month", "last-month"] as const).map(feed =>
+      watchRanking(feed, feed === "current-month" ? setCurrentMonth : setLastMonth),
+    )
+    return () => stop.forEach(cancel => cancel())
+  }, [activeMode])
 
   void rotationTick
 
@@ -294,6 +303,8 @@ export default function StoreDisplayClient({
     )
   }
 
+  const lastMonth = keepSameMonth(lastBoard, "last-month", now ?? undefined) && lastBoard
+  const currentMonth = keepSameMonth(currentBoard, "current-month", now ?? undefined) && currentBoard
   const lastMonthTop5 = lastMonth?.data ?? []
   const currentPlayers = currentMonth?.data ?? []
   const currentTop5 = currentPlayers.slice(0, 5)
@@ -366,7 +377,7 @@ export default function StoreDisplayClient({
             textAlign: "left",
           }}
         >
-          {lastMonthLabel}
+          {lastMonthLabel}{lastMonth?.stale && " · 갱신 지연"}
         </div>
 
         {lastMonthTop5.length === 0 ? (
@@ -378,7 +389,7 @@ export default function StoreDisplayClient({
               padding: "16px 0",
             }}
           >
-            지난달 데이터가 없습니다.
+            지난달 순위 집계 대기 중
           </div>
         ) : (
           <div
@@ -429,7 +440,7 @@ export default function StoreDisplayClient({
           flexShrink: 0,
         }}
       >
-        {currentTop5Label}
+        {currentTop5Label}{currentMonth?.stale && " · 갱신 지연"}
       </div>
 
       {currentTop5.length === 0 ? (
@@ -443,7 +454,7 @@ export default function StoreDisplayClient({
             fontSize: "22px",
           }}
         >
-          이번달 이용 고객 없음
+          이번 달 순위 집계 대기 중 · 자동 갱신
         </div>
       ) : (
         <>
@@ -508,7 +519,7 @@ export default function StoreDisplayClient({
                 fontSize: "20px",
               }}
             >
-              6위 이하 데이터 없음
+              {currentMonth ? "6위 이하 데이터 없음" : "순위를 불러오는 중입니다."}
             </div>
           ) : (
             <div

@@ -365,12 +365,25 @@ export function setLastMonthSnapshot(
   return existing ?? null
 }
 
+let refreshDelayed = false
+
+export function markRankingDelayed() {
+  refreshDelayed = true
+}
+
+export function isRankingDelayed() {
+  return refreshDelayed
+}
+
 export function setCurrentMonthCache(
   year: number,
   month: number,
   ranking: RankedPlayer[],
 ): void {
-  cache.currentMonth = { year, month, ranking }
+  const previous = cache.currentMonth
+  refreshDelayed = Boolean(!ranking.length && previous?.year === year &&
+    previous.month === month && previous.ranking.length)
+  if (!refreshDelayed) cache.currentMonth = { year, month, ranking }
   cache.lastRefreshedAt = new Date()
 }
 

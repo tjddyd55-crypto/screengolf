@@ -16,6 +16,29 @@ import {
   isPersistentVolumeConfigured,
 } from "@/lib/storage/data-paths"
 import path from "node:path"
+import { readBoard, keepSameMonth } from "../display-feed"
+
+describe("golf display continuity", () => {
+  const dec = new Date("2026-12-31T14:59:59Z")
+  const jan = new Date("2026-12-31T15:00:00Z")
+  const data = [{ rank: 1, nickname: "test", handicap: 1, privateField: true }]
+  const payload = { success: true, year: 2026, month: 12, data }
+
+  it("keeps only public ranking fields and restores the same month during an outage", () => {
+    const board = readBoard("current-month", payload, dec)
+    expect(board?.data[0]).toEqual({ rank: 1, nickname: "test", handicap: 1 })
+    expect(keepSameMonth(board, "current-month", dec)?.stale).toBe(true)
+    expect(keepSameMonth(board, "current-month", jan)).toBeNull()
+    expect(readBoard("last-month", payload, jan)?.month).toBe(12)
+    expect(readBoard("current-month", payload, jan)).toBeNull()
+  })
+
+  it("rejects empty, failed and malformed responses", () => {
+    for (const patch of [{ data: [] }, { success: false }, { data: [null] }, { data: "bad" }]) {
+      expect(readBoard("current-month", { ...payload, ...patch }, dec)).toBeNull()
+    }
+  })
+})
 
 describe("date-range", () => {
   it("1월 기준 지난달이 전년도 12월로 계산된다", () => {

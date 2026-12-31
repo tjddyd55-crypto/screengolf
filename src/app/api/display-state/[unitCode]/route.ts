@@ -71,6 +71,6 @@ export async function GET(_request: Request, context: RouteContext) {
       )
     }
     console.error("[display-state/unit] GET failed:", error)
-    return NextResponse.json({ success: true, mode: "ranking" })
+    return NextResponse.json({ success: false, error: "송출 상태 갱신 지연" }, { status: 503 })
   }
 }

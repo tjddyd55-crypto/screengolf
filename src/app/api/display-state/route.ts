@@ -28,6 +28,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error("[display-state] GET failed:", error)
-    return NextResponse.json({ success: true, mode: "ranking" })
+    return NextResponse.json({ success: false, error: "송출 상태 갱신 지연" }, { status: 503 })
   }
 }

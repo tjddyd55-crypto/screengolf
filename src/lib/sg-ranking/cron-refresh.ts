@@ -14,6 +14,7 @@ import {
   hasPersistedLastMonthSnapshot,
   setLastMonthSnapshot,
   setCurrentMonthCache,
+  markRankingDelayed,
   getCurrentMonthCache,
   getLastRefreshedAt,
 } from "./ranking-cache"
@@ -232,6 +233,7 @@ async function doRefreshRankingCache(): Promise<void> {
       )
     }
   } catch (error) {
+    markRankingDelayed()
     console.error("[cron-refresh] 갱신 실패, 기존 캐시 유지:", error)
   }
 }
