@@ -49,7 +49,7 @@ export function getKoreaDateTimeParts(date: Date = new Date()): {
     day: "numeric",
     hour: "numeric",
     minute: "numeric",
-    hour12: false,
+    hourCycle: "h23",
   })
 
   const parts = formatter.formatToParts(date)
@@ -67,12 +67,8 @@ export function getKoreaDateTimeParts(date: Date = new Date()): {
 
 export function shouldRunMonthlyFinalJob(date: Date = new Date()): boolean {
   const kst = getKoreaDateTimeParts(date)
-  if (kst.day !== 1) {
-    return false
-  }
-
-  const minutes = kst.hour * 60 + kst.minute
-  return minutes >= 10 && minutes < 70
+  // Retry after downtime until the previous month has a durable FINAL record.
+  return kst.day > 1 || kst.hour * 60 + kst.minute >= 10
 }
 
 export function getMonthDateRange(year: number, month: number): MonthDateRange {

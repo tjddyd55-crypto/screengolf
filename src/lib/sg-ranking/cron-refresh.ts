@@ -11,7 +11,6 @@ import {
   setLastMonthCache,
   getLastMonthCache,
   getLastMonthSnapshotRecord,
-  hasPersistedLastMonthSnapshot,
   setLastMonthSnapshot,
   setCurrentMonthCache,
   markRankingDelayed,
@@ -22,30 +21,11 @@ import {
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000
 let refreshInFlight: Promise<void> | null = null
 let monthlyFinalJobKey: string | null = null
-let shouldRepairRecoveredSnapshot = true
 
 async function recoverLastMonthSnapshot(
   lastYear: number,
   lastMonth: number,
 ): Promise<void> {
-  const existing = getLastMonthSnapshotRecord(lastYear, lastMonth)
-
-  if (existing?.status === "FINAL") {
-    return
-  }
-
-  if (existing?.status === "RECOVERED") {
-    if (!shouldRepairRecoveredSnapshot) {
-      return
-    }
-    shouldRepairRecoveredSnapshot = false
-    console.log(
-      `[cron-refresh] RECOVERED 스냅샷 재계산 시작 (${lastYear}-${lastMonth})`,
-    )
-  } else if (hasPersistedLastMonthSnapshot(lastYear, lastMonth)) {
-    return
-  }
-
   const lastMonthRange = getLastMonthDateRange()
   console.log(
     `[cron-refresh] 지난달 스냅샷 없음, 복구 수집 시도 monthKey=${lastMonthRange.monthKey}, startDate=${lastMonthRange.startDate}, endDate=${lastMonthRange.endDate}`,
@@ -98,8 +78,9 @@ async function recoverLastMonthSnapshot(
 async function ensureMonthlyFinalSnapshot(
   lastYear: number,
   lastMonth: number,
+  now: Date,
 ): Promise<void> {
-  if (!shouldRunMonthlyFinalJob()) {
+  if (!shouldRunMonthlyFinalJob(now)) {
     return
   }
 
@@ -147,7 +128,7 @@ async function ensureMonthlyFinalSnapshot(
       validCount: lastMonthRanking.length,
     })
 
-    if (saved) {
+    if (saved?.status === "FINAL") {
       monthlyFinalJobKey = jobKey
       console.log(
         `[cron-refresh] 월초 FINAL 생성 완료 monthKey=${jobKey}, TOP5=${finalTop5.length}`,
@@ -162,7 +143,8 @@ async function ensureMonthlyFinalSnapshot(
 }
 
 async function doRefreshRankingCache(): Promise<void> {
-  const { year: currentYear, month: currentMonth } = getKoreaYearMonth()
+  const now = new Date()
+  const { year: currentYear, month: currentMonth } = getKoreaYearMonth(now)
   const previousLastMonthCache = getLastMonthCache()
   const previousCurrentMonthCache = getCurrentMonthCache()
   const { year: lastYear, month: lastMonth } = getPreviousMonth(
@@ -194,12 +176,12 @@ async function doRefreshRankingCache(): Promise<void> {
           month: previousCurrentMonthCache.month,
           top5: frozenTop5,
           ranking: previousCurrentMonthCache.ranking,
-          status: "FINAL",
+          status: "RECOVERED",
           sourceCount: previousCurrentMonthCache.ranking.length,
           validCount: previousCurrentMonthCache.ranking.length,
         })
         console.log(
-          `[cron-refresh] 월 전환 FINAL 스냅샷 고정 완료 (${previousCurrentMonthCache.year}-${previousCurrentMonthCache.month})`,
+          `[cron-refresh] 월 전환 임시 순위 저장 (${previousCurrentMonthCache.year}-${previousCurrentMonthCache.month})`,
         )
       } else {
         console.warn(
@@ -209,8 +191,11 @@ async function doRefreshRankingCache(): Promise<void> {
     }
   }
 
-  await ensureMonthlyFinalSnapshot(lastYear, lastMonth)
-  await recoverLastMonthSnapshot(lastYear, lastMonth)
+  if (shouldRunMonthlyFinalJob(now)) {
+    await ensureMonthlyFinalSnapshot(lastYear, lastMonth, now)
+  } else if (!getLastMonthSnapshotRecord(lastYear, lastMonth)) {
+    await recoverLastMonthSnapshot(lastYear, lastMonth)
+  }
 
   try {
     const currentPlayers = await scrapeMonthlyPlayers(currentYear, currentMonth)
@@ -270,10 +255,10 @@ let cronTimer: ReturnType<typeof setInterval> | null = null
 export function startCronRefresh(): void {
   if (cronTimer !== null) return
 
-  refreshRankingCache()
+  void refreshRankingCache().catch(error => console.error("[ranking] startup", error))
 
   cronTimer = setInterval(() => {
-    refreshRankingCache()
+    void refreshRankingCache().catch(error => console.error("[ranking] refresh", error))
   }, REFRESH_INTERVAL_MS)
 
   console.log(

@@ -6,6 +6,7 @@ export type Board = {
   year: number
   month: number
   data: RankedPlayer[]
+  finalized: boolean
   stale: boolean
 }
 
@@ -24,7 +25,7 @@ export function readBoard(feed: Feed, raw: unknown, date = new Date()): Board | 
   }
   const data = value.data.slice(0, feed === "last-month" ? 5 : 100)
     .map(({ rank, nickname, handicap }) => ({ rank, nickname, handicap }))
-  return { ...period, data, stale: Boolean(value.stale) }
+  return { ...period, data, finalized: value.finalized === true, stale: Boolean(value.stale) }
 }
 
 export function keepSameMonth(previous: Board | null, feed: Feed, date = new Date()) {

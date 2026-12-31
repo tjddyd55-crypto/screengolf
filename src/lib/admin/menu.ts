@@ -9,7 +9,7 @@ export function sections(store:boolean):Section[] {
   if (store) {
     list[0].items.splice(1,0,["members","정액회원"],["plan-types","요금제"],["google-contacts","고객 연락처"])
     list.splice(2,0,
-      {title:"전광판",items:[["display-units","송출 관리"],["display-devices","장비 승인 및 상태"],["display-scenes/display-1","1번 화면 설정"],["display-scenes/display-2","2번 화면 설정"],["display-rotation/display-1","1번 자동 순환"],["display-rotation/display-2","2번 자동 순환"],["notices","매장 공지"]]},
+      {title:"전광판",items:[["display-units","송출 관리"],["ranking-history","월별 골프 순위"],["display-devices","장비 승인 및 상태"],["display-scenes/display-1","1번 화면 설정"],["display-scenes/display-2","2번 화면 설정"],["display-rotation/display-1","1번 자동 순환"],["display-rotation/display-2","2번 자동 순환"],["notices","매장 공지"]]},
       {title:"문자",items:[["members/expiry-sms","만기 자동문자"],["members/expiry-sms/planned","발송 예정"],["members/expiry-sms/history","만기 발송 내역"],["sms","문자 관리"],["sms/compose","문자 작성"],["sms/cart","발송 대상"],["sms/groups","문자 그룹"],["sms/scheduled","예약 문자"],["sms/history","문자 이력"]]})
   }
   return list

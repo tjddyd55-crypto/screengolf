@@ -269,6 +269,10 @@ export async function scrapeMonthlyPlayers(
     1,
   )
   const totalPages = parseTotalPages(firstPage)
+  if (!Number.isInteger(totalPages) || !Array.isArray(firstPage.storeMemberList) ||
+      (totalPages > 1 && !firstPage.storeMemberList.length)) {
+    throw new Error("랭킹 첫 페이지 확인 실패")
+  }
   const allRecords: PlayerRecord[] = [...parseMembers(firstPage)]
 
   console.log(
@@ -283,6 +287,10 @@ export async function scrapeMonthlyPlayers(
       endDate,
       pageIndex,
     )
+    if (!payload.storeMemberList?.length ||
+        (payload.paginationInfo?.totalPageCount != null && parseTotalPages(payload) !== totalPages)) {
+      throw new Error("랭킹 페이지 누락 또는 페이지 수 변경")
+    }
     const pageMembers = parseMembers(payload)
     allRecords.push(...pageMembers)
     console.log(

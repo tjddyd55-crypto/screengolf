@@ -18,9 +18,9 @@ export async function GET() {
     cached = getLastMonthCache()
   }
 
-  if (!cached) {
-    const { year, month } = getKoreaYearMonth()
-    const previous = getPreviousMonth(year, month)
+  const { year, month } = getKoreaYearMonth()
+  const previous = getPreviousMonth(year, month)
+  if (!cached || cached.year !== previous.year || cached.month !== previous.month) {
 
     return NextResponse.json({
       success: true,
@@ -61,6 +61,7 @@ export async function GET() {
         }
       : undefined,
     updatedAt: meta?.updatedAt,
+    finalized: meta?.status === "FINAL",
     stale: false,
   })
 }

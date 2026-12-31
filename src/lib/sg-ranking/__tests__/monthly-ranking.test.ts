@@ -98,7 +98,7 @@ describe("date-range", () => {
     expect(current.monthKey).not.toBe(last.monthKey)
   })
 
-  it("매월 1일 00:10~01:10 KST에만 FINAL 작업 윈도우가 열린다", () => {
+  it("매월 1일 00:10 KST 이후 장애 복구 시에도 마감 가능", () => {
     expect(
       shouldRunMonthlyFinalJob(new Date("2026-08-01T00:05:00+09:00")),
     ).toBe(false)
@@ -107,7 +107,7 @@ describe("date-range", () => {
     ).toBe(true)
     expect(
       shouldRunMonthlyFinalJob(new Date("2026-08-02T00:15:00+09:00")),
-    ).toBe(false)
+    ).toBe(true)
   })
 })
 

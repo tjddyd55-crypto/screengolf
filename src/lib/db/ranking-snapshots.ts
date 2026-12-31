@@ -146,6 +146,14 @@ function migrateRankingSnapshotColumns(db: ReturnType<typeof getDb>): void {
   `)
 }
 
+export function listRankingMonths(): string[] {
+  ensureRankingSnapshotTable()
+  const rows = getDb().prepare(
+    "SELECT month_key FROM monthly_ranking_snapshots ORDER BY month_key DESC",
+  ).all() as { month_key: string }[]
+  return rows.map(row => row.month_key)
+}
+
 export function loadAllRankingSnapshotsFromDb(): PersistedRankingSnapshot[] {
   ensureRankingSnapshotTable()
   const db = getDb()

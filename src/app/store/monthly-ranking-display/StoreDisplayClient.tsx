@@ -312,8 +312,8 @@ export default function StoreDisplayClient({
   const columns = buildColumns(currentRest)
 
   const lastMonthLabel = lastMonth?.month
-    ? `🏆 ${lastMonth.month}월 최종 TOP5`
-    : "🏆 지난달 최종 TOP5"
+    ? `🏆 ${lastMonth.month}월 ${lastMonth.finalized ? "최종" : "잠정"} TOP5`
+    : "🏆 지난달 TOP5"
 
   const currentTop5Label = currentMonth?.month
     ? `🔥 ${currentMonth.month}월 LIVE TOP5`

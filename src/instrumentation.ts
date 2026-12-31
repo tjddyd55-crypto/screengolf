@@ -11,6 +11,13 @@ export async function register() {
     )
     logRankingStorageStartup()
     logDisplayStorageStartup()
+    if (process.env.NEXT_PHASE !== "phase-production-build" &&
+        process.env.APP_ENV !== "test" && process.env.DISABLE_STORE_RANKING_FETCH !== "1" &&
+        (process.env.SG_ADMIN_ID ?? process.env.SG_ID)?.trim() &&
+        (process.env.SG_ADMIN_PASSWORD ?? process.env.SG_PASSWORD)?.trim()) {
+      const { startCronRefresh } = await import("@/lib/sg-ranking/cron-refresh")
+      startCronRefresh()
+    }
     if (process.env.ENABLE_STORE_DISPATCH === "1") startStoreSmsCron()
   }
 }
