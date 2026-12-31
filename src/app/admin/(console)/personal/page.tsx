@@ -4,16 +4,26 @@ import {prisma} from "@/lib/prisma"
 import {requireAdmin} from "@/server/auth/require-admin"
 import {formatKstDateTime} from "@/lib/kst"
 import {maskPhone} from "@/lib/phone"
+import {formatAuditChange} from "@/lib/audit-view"
 import Link from "next/link"
 
-export default async function Personal({searchParams}:{searchParams:Promise<{page?:string;paid?:string}>}){
+export default async function Personal({searchParams}:{searchParams:Promise<{page?:string;paid?:string;cancelPage?:string}>}){
   await requireAdmin()
   const query=await searchParams
   const page=Math.max(1,Math.min(100000,parseInt(query.page??"1",10)||1))
   const paid=query.paid==="1"
   const rules=await prisma.memberRewardRule.findMany({orderBy:{createdAt:"desc"}})
   const rows=await prisma.memberGrant.findMany({where:{cancelled:false,paidAt:paid?{not:null}:null},include:{rule:true},orderBy:[{createdAt:"desc"},{id:"desc"}],take:31,skip:(page-1)*30})
-  const users=await prisma.user.findMany({where:{id:{in:rows.map(r=>r.userId)}},select:{id:true,name:true,phone:true}})
+  const cancelPage=Math.max(1,Math.min(100000,parseInt(query.cancelPage??"1",10)||1))
+  const cancellations=paid?await prisma.adminAuditLog.findMany({
+    where:{entityType:"MemberGrant",action:"PERSONAL_CANCEL"},
+    orderBy:[{createdAt:"desc"},{id:"desc"}],take:11,skip:(cancelPage-1)*10,
+    select:{id:true,entityId:true,createdAt:true,metadata:true}
+  }):[]
+  const grants=paid?await prisma.memberGrant.findMany({
+    where:{id:{in:cancellations.map(entry=>entry.entityId??"")}},include:{rule:true}
+  }):[]
+  const users=await prisma.user.findMany({where:{id:{in:[...rows,...grants].map(r=>r.userId)}},select:{id:true,name:true,phone:true}})
   const url="?paid="+Number(paid)+"&page="
   return <div className="space-y-5">
     <h1 className="text-2xl font-bold">개인 리워드</h1>
@@ -38,6 +48,21 @@ export default async function Personal({searchParams}:{searchParams:Promise<{pag
     </section>)}
     <div className="flex gap-5"><Link className="py-3" href="?paid=0">지급 대기</Link><Link className="py-3" href="?paid=1">지급 이력</Link></div>
     <h2>{paid?"지급 이력":"지급 대기"} · {page}페이지</h2>
+    {paid && (cancellations.length>0 || cancelPage>1) && <section className="ui-card space-y-3" id="cancellations">
+      <h3 className="font-bold">지급 취소 이력</h3>
+      {cancellations.slice(0,10).map(entry=>{
+        const grant=grants.find(g=>g.id===entry.entityId)
+        const user=users.find(u=>u.id===grant?.userId)
+        return <article key={entry.id} className="border-t border-line pt-3">
+          <strong>지급 취소 · {formatKstDateTime(entry.createdAt)}</strong>
+          <p>{user?user.name+" · "+maskPhone(user.phone):"회원 정보 없음"} · {grant?grant.rule.name+" "+grant.rule.quantity+grant.rule.unit:"상품 정보 없음"}</p>
+          <p>{formatAuditChange(entry.metadata, "PERSONAL_CANCEL")}</p>
+        </article>
+      })}
+      {cancelPage>1&&<Link className="inline-block p-3" href={url+page+"&cancelPage="+(cancelPage-1)+"#cancellations"}>이전 취소 내역</Link>}
+      {cancellations.length>10&&<Link className="inline-block p-3" href={url+page+"&cancelPage="+(cancelPage+1)+"#cancellations"}>다음 취소 내역</Link>}
+    </section>}
+    {paid&&<h3>지급 완료 내역</h3>}
     {!rows.length && <p>해당 항목이 없습니다.</p>}
     {rows.slice(0,30).map(r=>{
       const u=users.find(x=>x.id===r.userId)

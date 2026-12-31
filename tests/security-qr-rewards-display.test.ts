@@ -54,8 +54,10 @@ async function member(phone: string) {
   return prisma.user.create({ data: { phone, name: phone, nickname: phone, phoneVerifiedAt: new Date() } });
 }
 
+let nextClubPhone = 88000000
+
 async function clubWithMembers(name: string, count: number) {
-  const users = await Promise.all(Array.from({ length: count }, (_, index) => member(`0108${name.length}${index}${Date.now().toString().slice(-6)}`.slice(0, 11).padEnd(11, "0"))));
+  const users = await Promise.all(Array.from({ length: count }, () => member("010" + nextClubPhone++)));
   const club = await prisma.club.create({ data: { name, description: "", representativeName: "운영", contactInfo: "", primaryDays: "", regularMeeting: "", status: "ACTIVE", approvedAt: new Date() } });
   for (const [index, user] of users.entries()) {
     await prisma.clubMember.create({ data: { clubId: club.id, userId: user.id, role: index === 0 ? "LEADER" : "MEMBER", status: "ACTIVE" } });

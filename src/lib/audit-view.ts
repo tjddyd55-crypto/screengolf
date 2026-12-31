@@ -7,6 +7,8 @@ const PHONE_IN_TEXT = /01[0-9][\s.-]*\d{3,4}[\s.-]*\d{4}/g;
 const URL_IN_TEXT = /postgres(?:ql)?:\/\/\S+/gi;
 
 export const AUDIT_ACTION_LABEL: Record<string, string> = {
+  PERSONAL_CANCEL: "개인 리워드 지급 취소",
+  PERSONAL_PAY: "개인 리워드 지급",
   CLUB_STATUS: "동호회 상태 변경",
   CLUB_ADMIN_CREATE: "관리자 동호회 등록",
   CLUB_ADMIN_UPDATE: "관리자 동호회 정보 수정",
@@ -65,6 +67,7 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
 };
 
 const KEY_LABEL: Record<string, string> = {
+  reason: "사유",
   status: "상태",
   role: "역할",
   delta: "수량 변화",
@@ -184,6 +187,8 @@ export function formatAuditChange(value: unknown, action?: string): string {
       const to = scalarWord(record.to ?? record.after, action);
       if (from && to) text = `${from} → ${to}`;
       else text = to ?? from;
+    } else if (key === "reason" && typeof item === "string") {
+      text = sanitizeAuditText(item);
     } else {
       text = scalarWord(item, action);
     }

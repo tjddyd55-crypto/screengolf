@@ -28,8 +28,8 @@ export function MemberShell({
           <p className="max-w-[55%] truncate text-right text-base text-muted">{clubName}</p>
         </div>
       </header>
-      <div className="px-4 pb-28">{children}</div>
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white" aria-label="회원 메뉴">
+      <div className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">{children}</div>
+      <nav className="fixed inset-x-0 bottom-0 pb-[env(safe-area-inset-bottom)] z-20 border-t border-line bg-white" aria-label="회원 메뉴">
         <ul className="mx-auto grid max-w-lg grid-cols-3 sm:grid-cols-6">
           {TABS.map((tab) => (
             <li key={tab.href}>

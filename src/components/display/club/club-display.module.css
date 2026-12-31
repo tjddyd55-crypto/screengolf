@@ -160,7 +160,7 @@
 
 .scoreRow {
   display: grid;
-  grid-template-columns: minmax(8vw, 12vw) minmax(0, 1fr) minmax(14vw, 18vw);
+  grid-template-columns: minmax(8vw, 12vw) minmax(0, 1fr) minmax(14vw, max-content);
   align-items: center;
   gap: 1.2vw;
   padding: 0.8vh 1.4vw;
@@ -214,6 +214,8 @@
 }
 
 .scoreCount {
+  white-space: nowrap;
+  padding-right: 0.3em;
   text-align: right;
   font-size: clamp(40px, 5vw, 84px);
   font-weight: 900;

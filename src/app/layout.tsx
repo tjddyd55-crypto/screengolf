@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 // 정적 생성을 하지 않는다. 자식 페이지가 이 값을 덮어쓰지 않으면 빌드가 DB를 호출하지 않는다.
 export const dynamic = "force-dynamic";
 
-export const viewport = { width: "device-width", initialScale: 1 };
+export const viewport = { width: "device-width", viewportFit: "cover" as const, initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const display = (await headers()).get("x-pathname")?.startsWith("/store/");
