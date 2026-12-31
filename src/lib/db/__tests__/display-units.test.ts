@@ -53,6 +53,46 @@ describe("display units multi-instance", () => {
     delete process.env.DATA_DIR
   })
 
+  it("isolates legacy and mock 1002 from live check-in 1 across reloads", async () => {
+    const api = await loadWithTempDb()
+    const id = api.listDisplayUnits()[0].id
+    const { getDb } = await import("@/lib/db/sqlite")
+    const { getEventCursor, saveEventCursor } = await import("@/lib/db/display-event-cursors")
+    getDb().prepare("INSERT INTO display_event_cursors(display_unit_id,last_cursor) VALUES (?, '1002')").run(id)
+    saveEventCursor(id, "mock", "1002", "1002")
+    expect(getEventCursor(id, "live").last_cursor).toBeNull()
+    saveEventCursor(id, "live", "1", "1")
+    closeDbForTests?.()
+    expect(getEventCursor(id, "live").last_cursor).toBe("1")
+    expect(getEventCursor(id, "mock").last_cursor).toBe("1002")
+    expect(getDb().prepare("SELECT last_cursor FROM display_event_cursors WHERE display_unit_id = ?").get(id)).toEqual({ last_cursor: "1002" })
+  })
+
+  it("ignores stale browser offsets and refuses late mock acknowledgments", async () => {
+    await loadWithTempDb()
+    const fetchClubEvents = vi.fn(async () => ({
+      source: "live", stale: false, data: { cursor: 1, events: [{ id: 1, type: "checkin" }] },
+    }))
+    vi.doMock("@/lib/club-display/client", () => ({ fetchClubEvents }))
+    vi.doMock("@/lib/club-display/env", () => ({ getClubApiRuntimeConfig: () => ({ useMock: false }) }))
+    try {
+      const { GET, POST } = await import("@/app/api/club-display/events/route")
+      const url = "http://localhost/api/club-display/events?unit=display-1&after=1002"
+      const ack = (stream: string, lastEventId: string) => POST(new Request(url, {
+        method: "POST", body: JSON.stringify({ stream, lastEventId }),
+      }))
+      expect((await ack("mock", "1002")).status).toBe(409)
+      const first = await (await GET(new Request(url))).json()
+      expect(fetchClubEvents).toHaveBeenCalledWith(null, "display-1")
+      expect(first.data.events).toHaveLength(1)
+      expect((await ack(first.stream, "1")).status).toBe(200)
+      expect((await (await GET(new Request(url))).json()).data.events).toHaveLength(0)
+    } finally {
+      vi.doUnmock("@/lib/club-display/client")
+      vi.doUnmock("@/lib/club-display/env")
+    }
+  })
+
   it("seeds display-1 and display-2 with independent settings", async () => {
     const api = await loadWithTempDb()
 

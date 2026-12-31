@@ -26,6 +26,7 @@ const HEARTBEAT_MS = 10_000
 type ProxyResponse<T> = {
   success: boolean
   data: T | null
+  stream?: "mock" | "live"
   stale?: boolean
   lastSuccessAt?: string | null
   error?: string | null
@@ -67,6 +68,7 @@ export function useClubDisplayRuntime(input: {
     null,
   )
 
+  const streamRef = useRef<string | null>(null)
   const cursorRef = useRef<EventCursorState>({ lastEventId: null, seenIds: [] })
   const queueRef = useRef<QueuedDisplayEvent[]>([])
   const playingRef = useRef(false)
@@ -84,6 +86,7 @@ export function useClubDisplayRuntime(input: {
             unitCode: input.unitCode,
             lastEventId,
             cursor,
+            stream: streamRef.current,
           }),
         })
         return response.ok
@@ -325,14 +328,17 @@ export function useClubDisplayRuntime(input: {
       const ack = pendingAck.current
       if (ack && await persistCursor(ack, ack) && pendingAck.current === ack) pendingAck.current = null
       if (run !== generation.current || playingRef.current) return
-      const after = cursorRef.current.lastEventId
       const json = await readProxy<ClubEventsPayload>(
-        `/api/club-display/events?unit=${encodeURIComponent(input.unitCode)}${
-          after ? `&after=${encodeURIComponent(after)}` : ""
-        }`,
+        `/api/club-display/events?unit=${encodeURIComponent(input.unitCode)}`,
         deviceId,
       )
       if (run !== generation.current || !json.data || json.stale) return
+      if (!json.stream) return
+      if (streamRef.current && streamRef.current !== json.stream) {
+        window.location.reload()
+        return
+      }
+      streamRef.current = json.stream
       const fresh = filterNewEvents(json.data.events, cursorRef.current)
       if (fresh.length === 0) return
       // Keep chronological order so an achievement cannot acknowledge an earlier check-in.

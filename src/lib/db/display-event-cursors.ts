@@ -7,13 +7,13 @@ export type DisplayEventCursor = {
   updated_at: string
 }
 
-export function getEventCursor(unitId: number): DisplayEventCursor {
+export function getEventCursor(unitId: number, source: "mock" | "live"): DisplayEventCursor {
   const row = getDb()
     .prepare(
       `SELECT display_unit_id, last_event_id, last_cursor, updated_at
-       FROM display_event_cursors WHERE display_unit_id = ?`,
+       FROM display_event_cursors_v2 WHERE display_unit_id = ? AND source = ?`,
     )
-    .get(unitId) as DisplayEventCursor | undefined
+    .get(unitId, source) as DisplayEventCursor | undefined
 
   return (
     row ?? {
@@ -27,19 +27,20 @@ export function getEventCursor(unitId: number): DisplayEventCursor {
 
 export function saveEventCursor(
   unitId: number,
+  source: "mock" | "live",
   lastEventId: string | null,
   lastCursor: string | null,
 ): DisplayEventCursor {
   getDb()
     .prepare(
-      `INSERT INTO display_event_cursors (
-         display_unit_id, last_event_id, last_cursor, updated_at
-       ) VALUES (?, ?, ?, datetime('now'))
-       ON CONFLICT(display_unit_id) DO UPDATE SET
+      `INSERT INTO display_event_cursors_v2 (
+         display_unit_id, source, last_event_id, last_cursor, updated_at
+       ) VALUES (?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(display_unit_id, source) DO UPDATE SET
          last_event_id = excluded.last_event_id,
          last_cursor = excluded.last_cursor,
          updated_at = datetime('now')`,
     )
-    .run(unitId, lastEventId, lastCursor)
-  return getEventCursor(unitId)
+    .run(unitId, source, lastEventId, lastCursor)
+  return getEventCursor(unitId, source)
 }

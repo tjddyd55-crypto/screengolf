@@ -686,6 +686,15 @@ function createClubDisplaySupportTables(database: Database.Database): void {
       FOREIGN KEY (display_unit_id) REFERENCES display_units(id)
     );
 
+    CREATE TABLE IF NOT EXISTS display_event_cursors_v2 (
+      display_unit_id INTEGER NOT NULL REFERENCES display_units(id) ON DELETE CASCADE,
+      source TEXT NOT NULL CHECK(source IN ('mock','live')),
+      last_event_id TEXT,
+      last_cursor TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY(display_unit_id, source)
+    );
+
     CREATE TABLE IF NOT EXISTS display_device_heartbeats (
       device_id TEXT PRIMARY KEY,
       unit_code TEXT NOT NULL,
