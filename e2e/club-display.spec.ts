@@ -1,8 +1,43 @@
-import { expect, test, type APIRequestContext } from "@playwright/test"
+import { expect, test as base, type APIRequestContext } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
 
-const ARTIFACT_DIR = "/opt/cursor/artifacts"
+import { PrismaClient } from "@prisma/client"
+import { hash } from "bcryptjs"
+
+const ARTIFACT_DIR = path.resolve("test-results/display")
+const test = base.extend<{ admin: import("@playwright/test").Page }>({
+  admin: async ({ browser, baseURL }, provide) => {
+    const url = new URL(process.env.DATABASE_URL ?? "")
+    if (!["127.0.0.1", "localhost"].includes(url.hostname) || !url.pathname.endsWith("_test") ||
+        process.env.APP_ENV !== "test" || baseURL !== "http://127.0.0.1:3417") {
+      throw new Error("Local migrated *_test database and APP_ENV=test required")
+    }
+    const id = process.env.DISPLAY_TEST_ID!
+    const password = process.env.DISPLAY_TEST_PASSWORD!
+    const username = "display_" + id.slice(0,8)
+    const prisma = new PrismaClient()
+    try {
+      await prisma.adminUser.upsert({ where:{id}, update:{}, create:{
+        id, username, name:"전광판 QA", passwordHash:await hash(password,10),
+      }})
+    } finally {
+      await prisma.$disconnect()
+    }
+    const page = await browser.newPage({baseURL})
+    try {
+      await page.goto("/admin/login")
+      await page.locator('[name=username]').fill(username)
+      await page.locator('[name=password]').fill(password)
+      await page.getByRole("button", {name:"로그인",exact:true}).click()
+      await page.waitForURL("**/admin")
+      await provide(page)
+    } finally {
+      await page.close()
+    }
+  },
+  request: async ({ admin }, provide) => provide(admin.request),
+})
 const DISPLAY_1 = "/store/monthly-ranking-display"
 const DISPLAY_2 = "/store/monthly-ranking-display-2"
 
@@ -53,11 +88,11 @@ test.describe("existing display URLs", () => {
   }) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto(DISPLAY_1)
-    await expect(page.getByText("우리 매장 순위")).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText("일산 가자 24시 스크린 골프 · 매장 순위")).toBeVisible({ timeout: 20_000 })
     await saveShot(page, "existing-ranking-1920x1080.png")
 
     await page.goto(DISPLAY_2)
-    await expect(page.getByText("우리 매장 순위")).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText("일산 가자 24시 스크린 골프 · 매장 순위")).toBeVisible({ timeout: 20_000 })
   })
 
   test("unenrolled browsers cannot see the live QR", async ({
@@ -89,13 +124,10 @@ test.describe("existing display URLs", () => {
   })
 
   test("pending cap shows a Korean retry message and admin can clear it", async ({
+    admin,
     page,
     request,
   }) => {
-    const login = await request.post("/api/admin/auth/login", {
-      data: { password: "e2e-admin-password" },
-    })
-    expect(login.ok()).toBeTruthy()
     const purged = await request.post("/api/admin/display-enrollments", {
       data: { action: "purge_pending" },
     })
@@ -117,14 +149,12 @@ test.describe("existing display URLs", () => {
     await expect(page.getByText("--------")).toHaveCount(0)
     await saveShot(page, "pairing-cap-blocked-1920x1080.png")
 
-    await page.goto("/admin/display-devices")
-    await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
-    await page.getByRole("button", { name: "확인" }).click()
-    await expect(page.getByRole("button", { name: "대기 요청 모두 삭제" })).toBeVisible({
+    await admin.goto("/admin/display-devices")
+    await expect(admin.getByRole("button", { name: "대기 요청 모두 삭제" })).toBeVisible({
       timeout: 20_000,
     })
-    await page.getByRole("button", { name: "대기 요청 모두 삭제" }).click()
-    await expect(page.getByText("대기 중인 등록 요청이 없습니다")).toBeVisible({
+    await admin.getByRole("button", { name: "대기 요청 모두 삭제" }).click()
+    await expect(admin.getByText("대기 중인 등록 요청이 없습니다")).toBeVisible({
       timeout: 20_000,
     })
 
@@ -135,6 +165,7 @@ test.describe("existing display URLs", () => {
   })
 
   test("approved device can show club_qr and revoked device loses it", async ({
+    admin,
     page,
     request,
   }) => {
@@ -144,10 +175,6 @@ test.describe("existing display URLs", () => {
     const pairingCode = (await page.getByTestId("pairing-code").innerText()).trim()
     expect(pairingCode).toMatch(/^[A-Z0-9]{8}$/)
 
-    const login = await request.post("/api/admin/auth/login", {
-      data: { password: "e2e-admin-password" },
-    })
-    expect(login.ok()).toBeTruthy()
 
     const list = await request.get("/api/admin/display-enrollments")
     const listJson = (await list.json()) as {
@@ -163,24 +190,22 @@ test.describe("existing display URLs", () => {
     )
     expect(blindApprove.status()).toBe(400)
 
-    await page.goto("/admin/display-devices")
-    await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
-    await page.getByRole("button", { name: "확인" }).click()
-    await expect(page.getByText("QR 기기 등록")).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByLabel("입구 PC 등록 코드")).toBeVisible()
-    await expect(page.getByText("대기").first()).toBeVisible()
-    await expect(page.getByRole("button", { name: "승인", exact: true })).toHaveCount(0)
-    await expect(page.locator("body")).not.toContainText(pairingCode)
-    await saveShot(page, "admin-devices-pending-1920x1080.png")
+    await admin.goto("/admin/display-devices")
+    await expect(admin.getByText("QR 기기 등록")).toBeVisible({ timeout: 20_000 })
+    await expect(admin.getByLabel("입구 PC 등록 코드")).toBeVisible()
+    await expect(admin.getByText("대기").first()).toBeVisible()
+    await expect(admin.getByRole("button", { name: "승인", exact: true })).toHaveCount(0)
+    await expect(admin.locator("body")).not.toContainText(pairingCode)
+    await saveShot(admin, "admin-devices-pending-1920x1080.png")
 
-    await page.getByLabel("입구 PC 등록 코드").fill("WRONGCOD")
-    await page.getByRole("button", { name: "코드로 승인" }).click()
-    await expect(page.getByText("등록 코드가 일치하지 않습니다.")).toBeVisible()
+    await admin.getByLabel("입구 PC 등록 코드").fill("WRONGCOD")
+    await admin.getByRole("button", { name: "코드로 승인" }).click()
+    await expect(admin.getByText("등록 코드가 일치하지 않습니다.")).toBeVisible()
 
-    await page.getByLabel("입구 PC 등록 코드").fill(pairingCode)
-    await page.getByLabel("승인할 전광판").selectOption("display-1")
-    await page.getByRole("button", { name: "코드로 승인" }).click()
-    await expect(page.getByText("승인됨")).toBeVisible({ timeout: 20_000 })
+    await admin.getByLabel("입구 PC 등록 코드").fill(pairingCode)
+    await admin.getByLabel("승인할 전광판").selectOption("display-1")
+    await admin.getByRole("button", { name: "코드로 승인" }).click()
+    await expect(admin.getByText("승인됨")).toBeVisible({ timeout: 20_000 })
     await saveShot(page, "admin-devices-approved-1920x1080.png")
 
     await page.goto(DISPLAY_1)
@@ -231,13 +256,13 @@ test.describe("existing display URLs", () => {
     await expect(page.getByText("동호회 체크인 순위")).toBeVisible({
       timeout: 20_000,
     })
-    await expect(page.getByText("축하합니다!")).toBeVisible({ timeout: 20_000 })
-    await saveShot(page, "club-achievement-1920x1080.png")
     await expect(page.getByText("일산골프사랑 +1회")).toBeVisible({
       timeout: 20_000,
     })
     await expect(page.getByText("이번 달 누적 체크인 87회!")).toBeVisible()
     await saveShot(page, "club-checkin-toast-1920x1080.png")
+    await expect(page.getByText("축하합니다!")).toBeVisible({ timeout: 20_000 })
+    await saveShot(page, "club-achievement-1920x1080.png")
 
     for (const size of [
       { width: 1366, height: 768 },

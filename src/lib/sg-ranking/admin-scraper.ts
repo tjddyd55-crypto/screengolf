@@ -208,6 +208,14 @@ function parseTotalPages(payload: MemberListPayload): number {
   return Math.max(1, payload.paginationInfo?.totalPageCount ?? 1)
 }
 
+// Keep a strict allowlist. SG member rows may contain contact and identity data.
+export function rankingEvidence(payload: MemberListPayload, pageIndex: number) {
+  return JSON.stringify({
+    pageIndex,
+    players: parseMembers(payload).map(({ nickname, handicap }) => ({ nickname, handicap })),
+  })
+}
+
 async function fetchMemberPage(
   client: AxiosInstance,
   cookie: string,
@@ -242,7 +250,7 @@ async function fetchMemberPage(
     throw new Error("세션 만료 또는 권한 문제로 회원 목록 조회에 실패했습니다.")
   }
 
-  pages?.push(String(response.data))
+  if (pages) pages.push(rankingEvidence(payload as MemberListPayload, pageIndex))
   return payload as MemberListPayload
 }
 
@@ -253,7 +261,8 @@ export async function scrapeMonthlyPlayers(
 ): Promise<PlayerRecord[]> {
   const { id, password } = getAdminCredentials()
   const client = axios.create({
-    timeout: REQUEST_TIMEOUT_MS,
+    timeout: pages ? 90000 : REQUEST_TIMEOUT_MS,
+    signal: pages ? AbortSignal.timeout(180000) : undefined,
     withCredentials: true,
   })
 

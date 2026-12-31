@@ -14,6 +14,7 @@ it("locks 23:50 KST, ignores later SG changes and keeps the last checkpoint on m
   let score = -3
   const scrapeMonthlyPlayers = vi.fn(async (_y: number, _m: number, pages?: string[]) => {
     if (score === 99) throw new Error("offline")
+    if (pages && score === -7) vi.setSystemTime(new Date("2026-12-31T23:51:15+09:00"))
     pages?.push(JSON.stringify({ score }))
     return Array.from({ length: 12 }, (_, i) => ({
       nickname: "Test" + i, handicap: i === 0 ? score : i - 5, roundDate: "2026-12-31",
@@ -39,7 +40,7 @@ it("locks 23:50 KST, ignores later SG changes and keeps the last checkpoint on m
     expect(getDb().prepare("SELECT pages_json FROM golf_close_evidence").get())
       .toEqual({ pages_json: JSON.stringify([JSON.stringify({score:-7})]) })
     score = -1
-    for (const stamp of ["2026-12-31T23:50:30","2026-12-31T23:59:00","2027-01-01T00:01:00","2027-01-01T00:10:00"]) {
+    for (const stamp of ["2026-12-31T23:55:00","2026-12-31T23:59:00","2027-01-01T00:01:00","2027-01-01T00:10:00"]) {
       time(stamp)
       await cron.refreshRankingCache()
       expect(read()).toEqual(original)

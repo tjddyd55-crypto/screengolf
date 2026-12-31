@@ -16,7 +16,13 @@ async function collect(started: Date) {
   const phase = closePhase(started)
   const pages = phase === "close" ? [] as string[] : undefined
   try {
-    const players = await scrapeMonthlyPlayers(year, month, pages)
+    const fetchPlayers = () => scrapeMonthlyPlayers(year, month, pages)
+    const players = await fetchPlayers().catch(async error => {
+      // A retry must still start inside the original closing minute.
+      if (!pages || closePhase() !== "close") throw error
+      pages.length = 0
+      return fetchPlayers()
+    })
     const ranking = generateRanking(players)
     const end = new Date()
     const current = getKoreaYearMonth(end)
@@ -26,7 +32,7 @@ async function collect(started: Date) {
       newestLiveRequest = started.getTime()
       setCurrentMonthCache(year, month, ranking)
     }
-    if (!ranking.length || phase === "after" || phase !== closePhase(end)) return
+    if (!ranking.length || phase === "after" || (phase === "before" && closePhase(end) !== "before")) return
     if (phase === "close" && !pages?.length) return
     setLastMonthSnapshot({
       year, month, ranking, top5: takeTop(ranking, 5),

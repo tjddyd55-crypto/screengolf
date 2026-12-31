@@ -212,3 +212,11 @@ describe("data-paths", () => {
     }
   })
 })
+
+it("stores only ranking fields from SG evidence", async () => {
+  const { rankingEvidence } = await import("../admin-scraper")
+  const page = rankingEvidence({storeMemberList: [{
+    nickName: "golfer", handi: -7, realName: "Private", phone: "01000000000", extra: {email:"secret"},
+  }]}, 1)
+  expect(JSON.parse(page)).toEqual({pageIndex: 1, players: [{nickname:"golfer", handicap:-7}]})
+})
