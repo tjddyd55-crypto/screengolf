@@ -361,7 +361,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await page.goto("/admin/clubs");
   await expect(page.getByRole("heading", { name: "동호회 관리" })).toBeVisible();
   await shot(page, "admin-clubs-pc");
-  await page.goto(`/admin/members?q=${encodeURIComponent("남도윤")}`);
+  await page.goto(`/admin/app-members?q=${encodeURIComponent("남도윤")}`);
   await shot(page, "admin-members-pc");
   await expect(page.getByRole("link", { name: /도윤/ })).toBeVisible();
   await page.getByRole("link", { name: /도윤/ }).click();
@@ -413,7 +413,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   const adminPaths = [
     "/admin",
     "/admin/clubs",
-    "/admin/members",
+    "/admin/app-members",
     "/admin/checkins",
     "/admin/benefits",
     "/admin/inventory",
@@ -430,7 +430,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
       await noHorizontalOverflow(page);
-      if (width === 360 && path === "/admin/members") await shot(page, "admin-members-360");
+      if (width === 360 && path === "/admin/app-members") await shot(page, "admin-members-360");
       if (width === 390 && path === "/admin/clubs") await shot(page, "admin-clubs-390");
     }
   }
