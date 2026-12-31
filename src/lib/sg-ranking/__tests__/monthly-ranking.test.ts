@@ -98,16 +98,13 @@ describe("date-range", () => {
     expect(current.monthKey).not.toBe(last.monthKey)
   })
 
-  it("매월 1일 00:10 KST 이후 장애 복구 시에도 마감 가능", () => {
-    expect(
-      shouldRunMonthlyFinalJob(new Date("2026-08-01T00:05:00+09:00")),
-    ).toBe(false)
-    expect(
-      shouldRunMonthlyFinalJob(new Date("2026-08-01T00:15:00+09:00")),
-    ).toBe(true)
-    expect(
-      shouldRunMonthlyFinalJob(new Date("2026-08-02T00:15:00+09:00")),
-    ).toBe(true)
+  it("마감은 한국 시간 말일 23:50 한 분만 허용한다", () => {
+    for (const day of ["2026-12-31", "2024-02-29", "2025-02-28", "2026-04-30"]) {
+      expect(shouldRunMonthlyFinalJob(new Date(day + "T14:49:59Z"))).toBe(false)
+      expect(shouldRunMonthlyFinalJob(new Date(day + "T14:50:00Z"))).toBe(true)
+      expect(shouldRunMonthlyFinalJob(new Date(day + "T14:51:00Z"))).toBe(false)
+      expect(shouldRunMonthlyFinalJob(new Date(day + "T15:10:00Z"))).toBe(false)
+    }
   })
 })
 

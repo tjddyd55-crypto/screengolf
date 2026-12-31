@@ -21,7 +21,7 @@ export default async function RankingHistory({ searchParams }: {
     ? record.ranking : record.top5).slice(0, limit) : []
   return <section className={styles.history}>
     <h1>월별 골프 순위</h1>
-    <p>매월 말일까지의 골프 순위입니다. 한국 시간 기준으로 다음 달 1일 00시 10분부터 마감 결과를 확인합니다.</p>
+    <p>매월 말일 밤 11시 50분(한국 시간)에 순위를 확정합니다. 이후 실시간 순위가 바뀌어도 확정 기록은 유지됩니다.</p>
     {months.length > 0 && <form>
       <label>기록 월<select name="month" defaultValue={month} key={month}>
         {months.map(key => <option key={key} value={key}>{key.replace("-", "년 ")}월</option>)}
@@ -34,14 +34,14 @@ export default async function RankingHistory({ searchParams }: {
     {!record ? <p>저장된 월별 순위가 없습니다.</p> : <article>
       <h2>{record.year}년 {record.month}월 · {record.status === "FINAL" ? "확정" : "잠정"}</h2>
       <p>{record.startDate} ~ {record.endDate}</p>
-      {record.status !== "FINAL" && <p>확정 전 기록입니다. 마감 결과와 달라질 수 있습니다.</p>}
+      {record.status !== "FINAL" && <p>마감 전이거나 마감 수집을 놓친 기록입니다. 아래 기록 시각을 확인해 주세요.</p>}
       <table><thead><tr><th>순위</th><th>닉네임</th><th>핸디캡</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.rank}>
           <td>{row.rank}위</td><td>{row.nickname}</td><td>{formatHandicap(row.handicap)}</td>
         </tr>)}</tbody>
       </table>
       {rows.length < limit && <p>저장된 {rows.length}명까지 표시합니다.</p>}
-      <p>기록 시각 · {new Date(record.finalizedAt ?? record.generatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국 시간)</p>
+      <p>기록 시각 · {new Date(record.generatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국 시간)</p>
     </article>}
   </section>
 }

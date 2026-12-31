@@ -214,6 +214,7 @@ async function fetchMemberPage(
   startDate: string,
   endDate: string,
   pageIndex: number,
+  pages?: string[],
 ): Promise<MemberListPayload> {
   const response = await client.get(MEMBER_LIST_URL, {
     headers: {
@@ -241,12 +242,14 @@ async function fetchMemberPage(
     throw new Error("세션 만료 또는 권한 문제로 회원 목록 조회에 실패했습니다.")
   }
 
+  pages?.push(String(response.data))
   return payload as MemberListPayload
 }
 
 export async function scrapeMonthlyPlayers(
   year: number,
   month: number,
+  pages?: string[],
 ): Promise<PlayerRecord[]> {
   const { id, password } = getAdminCredentials()
   const client = axios.create({
@@ -267,6 +270,7 @@ export async function scrapeMonthlyPlayers(
     startDate,
     endDate,
     1,
+    pages,
   )
   const totalPages = parseTotalPages(firstPage)
   if (!Number.isInteger(totalPages) || !Array.isArray(firstPage.storeMemberList) ||
@@ -286,6 +290,7 @@ export async function scrapeMonthlyPlayers(
       startDate,
       endDate,
       pageIndex,
+      pages,
     )
     if (!payload.storeMemberList?.length ||
         (payload.paginationInfo?.totalPageCount != null && parseTotalPages(payload) !== totalPages)) {

@@ -3,55 +3,69 @@ import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
 
-it("keeps rollover provisional, retries a failed close, and retains the late winner and top ten for later months", async () => {
+it("locks 23:50 KST, ignores later SG changes and keeps the last checkpoint on missed close", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gaja-close-"))
   vi.stubEnv("DATA_DIR", dir)
   vi.stubEnv("STORE_DB_PATH", path.join(dir, "store.db"))
   vi.stubEnv("RANKING_SNAPSHOT_JSON_PATH", path.join(dir, "ranking.json"))
-  vi.useFakeTimers({ toFake: ["Date"] })
-  vi.setSystemTime(new Date("2027-01-01T00:01:00+09:00"))
-  const players = Array.from({length: 12}, (_, i) => ({
-    nickname: "Test" + i, handicap: i, roundDate: "2026-12-15",
-  }))
-  let available = false
-  const scrapeMonthlyPlayers = vi.fn(async (year: number, month: number) => {
-    if (year === 2026 && month === 12) {
-      return available ? [...players, { nickname: "Late", handicap: -1, roundDate: "2026-12-31" }] : []
-    }
-    return [{ nickname: "New", handicap: 5, roundDate: "2027-01-01" }]
+  vi.useFakeTimers()
+  const time = (stamp: string) => vi.setSystemTime(new Date(stamp + "+09:00"))
+  time("2026-12-31T23:49:55")
+  let score = -3
+  const scrapeMonthlyPlayers = vi.fn(async (_y: number, _m: number, pages?: string[]) => {
+    if (score === 99) throw new Error("offline")
+    pages?.push(JSON.stringify({ score }))
+    return Array.from({ length: 12 }, (_, i) => ({
+      nickname: "Test" + i, handicap: i === 0 ? score : i - 5, roundDate: "2026-12-31",
+    }))
   })
   vi.doMock("../admin-scraper", () => ({ scrapeMonthlyPlayers }))
   try {
-    const cache = await import("../ranking-cache")
     const db = await import("@/lib/db/ranking-snapshots")
-    const { refreshRankingCache } = await import("../cron-refresh")
-    cache.setCurrentMonthCache(2026, 12, generate())
-    function generate() {
-      return players.map(({nickname, handicap}, i) => ({nickname, handicap, rank: i + 1}))
-    }
+    const { getDb, closeDbForTests } = await import("@/lib/db/sqlite")
+    const cron = await import("../cron-refresh")
+    const { GET } = await import("@/app/api/monthly-ranking/last-month/route")
     const read = () => db.getRankingSnapshotFromDb("2026-12")
-    await refreshRankingCache()
+    await cron.refreshRankingCache()
     expect(read()?.status).toBe("RECOVERED")
-    expect(cache.getCurrentMonthCache()?.ranking[0].nickname).toBe("New")
-    vi.setSystemTime(new Date("2027-01-01T00:10:00+09:00"))
-    await refreshRankingCache()
-    expect(read()?.status).toBe("RECOVERED")
-    available = true
-    vi.setSystemTime(new Date("2027-01-02T09:00:00+09:00"))
-    await refreshRankingCache()
-    expect(read()).toMatchObject({ status: "FINAL", endDate: "2026-12-31", startDate: "2026-12-01" })
-    expect(read()?.top5).toHaveLength(5)
-    expect(read()?.top5[0].nickname).toBe("Late")
-    expect(read()?.ranking[9].rank).toBe(10)
+    cron.startCronRefresh()
+    score = -7
+    await vi.advanceTimersByTimeAsync(5000)
+    cron.stopCronRefresh()
     const original = read()
-    for (const month of ["02","03","04"]) {
-      vi.setSystemTime(new Date("2027-" + month + "-01T00:20:00+09:00"))
-      await refreshRankingCache()
+    expect(original).toMatchObject({status:"FINAL", generatedAt:"2026-12-31T14:50:00.000Z"})
+    expect(original?.ranking).toHaveLength(12)
+    expect(original?.top5[0].handicap).toBe(-7)
+    expect(getDb().prepare("SELECT pages_json FROM golf_close_evidence").get())
+      .toEqual({ pages_json: JSON.stringify([JSON.stringify({score:-7})]) })
+    score = -1
+    for (const stamp of ["2026-12-31T23:50:30","2026-12-31T23:59:00","2027-01-01T00:01:00","2027-01-01T00:10:00"]) {
+      time(stamp)
+      await cron.refreshRankingCache()
+      expect(read()).toEqual(original)
     }
-    expect(db.listRankingMonths()).toEqual(["2027-03","2027-02","2027-01","2026-12"])
+    expect((await (await GET()).json()).data[0].handicap).toBe(-7)
+    expect(scrapeMonthlyPlayers.mock.calls.at(-1)?.slice(0,2)).toEqual([2027,1])
+    time("2027-01-31T23:47:00")
+    await cron.refreshRankingCache()
+    score = 99
+    time("2027-01-31T23:50:00")
+    await cron.refreshRankingCache()
+    closeDbForTests()
+    score = -9
+    time("2027-02-01T00:10:00")
+    await cron.refreshRankingCache()
+    expect(db.getRankingSnapshotFromDb("2027-01")).toMatchObject({
+      status:"RECOVERED", generatedAt:"2027-01-31T14:47:00.000Z",
+    })
+    expect((await (await GET()).json()).finalized).toBe(false)
+    time("2027-04-01T00:10:00")
+    await cron.refreshRankingCache()
     expect(read()).toEqual(original)
-    expect(db.saveRankingSnapshotToDb({ ...original!, ranking: generate(), top5: generate().slice(0, 5) }).saved).toBe(false)
-    expect(read()).toEqual(original)
+    expect(db.listRankingMonths()).toContain("2026-12")
+    getDb().prepare("UPDATE monthly_ranking_snapshots SET ranking_json = '[]' WHERE month_key = '2027-01'").run()
+    expect(db.getRankingSnapshotFromDb("2027-01")?.ranking).toHaveLength(5)
+    expect(getDb().prepare("SELECT ranking_json = top5_json AS filled FROM monthly_ranking_snapshots WHERE month_key = '2027-01'").get()).toEqual({ filled: 1 })
   } finally {
     const { closeDbForTests } = await import("@/lib/db/sqlite")
     closeDbForTests()

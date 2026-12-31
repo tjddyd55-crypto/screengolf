@@ -33,6 +33,7 @@ type SnapshotJsonRecord = {
   year: number
   month: number
   top5: RankedPlayer[]
+  ranking?: RankedPlayer[]
   fixedAt: string
   status?: SnapshotStatus
   sourceCount?: number
@@ -119,7 +120,7 @@ function loadSnapshotsFromJson(): Record<string, SnapshotRecord> {
         year: value.year,
         month: value.month,
         top5: value.top5,
-        ranking: value.top5,
+        ranking: value.ranking?.length ? value.ranking : value.top5,
         fixedAt: new Date(value.fixedAt),
         startDate: range.startDate,
         endDate: range.endDate,
@@ -154,6 +155,7 @@ function saveSnapshotsToJson(snapshots: Record<string, SnapshotRecord>): void {
         year: snapshot.year,
         month: snapshot.month,
         top5: snapshot.top5,
+        ranking: snapshot.ranking,
         fixedAt: snapshot.fixedAt.toISOString(),
         status: snapshot.status,
         sourceCount: snapshot.sourceCount,
@@ -286,6 +288,8 @@ export function hasPersistedLastMonthSnapshot(
 }
 
 export type SaveLastMonthSnapshotInput = {
+  capturedAt?: Date
+  pages?: string[]
   year: number
   month: number
   top5: RankedPlayer[]
@@ -326,7 +330,7 @@ export function setLastMonthSnapshot(
   }
 
   const range = getMonthDateRange(year, month)
-  const generatedAt = new Date()
+  const generatedAt = input.capturedAt ?? new Date()
   const snapshot: SnapshotRecord = {
     year,
     month,
@@ -342,6 +346,7 @@ export function setLastMonthSnapshot(
 
   const saveResult = saveRankingSnapshotToDb(
     toPersistedSnapshot(snapshot, monthKey),
+    input.pages,
   )
 
   if (!saveResult.saved && existing) {
@@ -354,7 +359,9 @@ export function setLastMonthSnapshot(
   if (saveResult.saved) {
     cache.lastMonthSnapshots[monthKey] = snapshot
     saveSnapshotsToJson(cache.lastMonthSnapshots)
-    cache.lastMonth = { year, month, top5 }
+    const current = getKoreaYearMonth()
+    const previous = getPreviousMonth(current.year, current.month)
+    if (year === previous.year && month === previous.month) cache.lastMonth = { year, month, top5 }
 
     console.log(
       `[ranking-cache] 스냅샷 저장 (${monthKey}) status=${status}, previous=${existing?.top5.length ?? 0}, fetched=${top5.length}, cacheUpdated=true`,

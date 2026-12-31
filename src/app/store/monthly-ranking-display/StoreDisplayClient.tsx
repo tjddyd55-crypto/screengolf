@@ -546,21 +546,21 @@ export default function StoreDisplayClient({
                       key={`${item.rank}-${item.nickname}`}
                       style={{
                         background: "#1e293b",
-                        padding: "7px 10px",
+                        padding: "0 clamp(3px, 0.35vw, 10px)",
                         borderRadius: "10px",
                         display: "grid",
-                        gridTemplateColumns: "54px minmax(0, 1fr) 58px",
+                        gridTemplateColumns: "auto minmax(0, 1fr) auto",
                         alignItems: "center",
                         border: "1px solid rgba(255,255,255,0.16)",
-                        columnGap: "8px",
-                        fontSize: "16px",
+                        columnGap: "4px",
+                        fontSize: "clamp(14px, 1vw, 16px)",
                         boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.03)",
                       }}
                     >
                       <span
                         style={{
                           opacity: 0.82,
-                          minWidth: "54px",
+                          whiteSpace: "nowrap",
                           fontWeight: 600,
                           textAlign: "left",
                         }}
@@ -570,7 +570,7 @@ export default function StoreDisplayClient({
                       <span
                         style={{
                           textAlign: "left",
-                          fontSize: "18px",
+                          fontSize: "clamp(14px, 1vw, 18px)",
                           fontWeight: 400,
                           lineHeight: 1.1,
                           whiteSpace: "nowrap",
@@ -584,9 +584,9 @@ export default function StoreDisplayClient({
                         style={{
                           color: "#22c55e",
                           fontWeight: 700,
-                          minWidth: "58px",
+                          whiteSpace: "nowrap",
                           textAlign: "right",
-                          fontSize: "16px",
+                          fontSize: "inherit",
                         }}
                       >
                         {formatHandicap(item.handicap)}

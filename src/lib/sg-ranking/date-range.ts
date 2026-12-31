@@ -65,10 +65,14 @@ export function getKoreaDateTimeParts(date: Date = new Date()): {
   }
 }
 
-export function shouldRunMonthlyFinalJob(date: Date = new Date()): boolean {
-  const kst = getKoreaDateTimeParts(date)
-  // Retry after downtime until the previous month has a durable FINAL record.
-  return kst.day > 1 || kst.hour * 60 + kst.minute >= 10
+export function closePhase(date = new Date()): "before" | "close" | "after" {
+  const { year, month, day, hour, minute } = getKoreaDateTimeParts(date)
+  if (day !== new Date(Date.UTC(year, month, 0)).getUTCDate() || hour < 23 || minute < 50) return "before"
+  return minute === 50 ? "close" : "after"
+}
+
+export function shouldRunMonthlyFinalJob(date = new Date()) {
+  return closePhase(date) === "close"
 }
 
 export function getMonthDateRange(year: number, month: number): MonthDateRange {

@@ -34,14 +34,16 @@ type SnapshotRow = {
 }
 
 function mapRow(row: SnapshotRow): PersistedRankingSnapshot {
+  const ranking = JSON.parse(row.ranking_json) as RankedPlayer[]
+  const top5 = JSON.parse(row.top5_json) as RankedPlayer[]
   return {
     monthKey: row.month_key,
     year: row.year,
     month: row.month,
     startDate: row.start_date,
     endDate: row.end_date,
-    top5: JSON.parse(row.top5_json) as RankedPlayer[],
-    ranking: JSON.parse(row.ranking_json) as RankedPlayer[],
+    top5,
+    ranking: ranking.length ? ranking : top5,
     sourceCount: row.source_count,
     validCount: row.valid_count,
     generatedAt: row.generated_at,
@@ -53,6 +55,11 @@ function mapRow(row: SnapshotRow): PersistedRankingSnapshot {
 function ensureRankingSnapshotTable(): void {
   const db = getDb()
   db.exec(`
+    CREATE TABLE IF NOT EXISTS golf_close_evidence (
+      month_key TEXT PRIMARY KEY,
+      captured_at TEXT NOT NULL,
+      pages_json TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS monthly_ranking_snapshots (
       month_key TEXT PRIMARY KEY,
       year INTEGER NOT NULL,
@@ -135,8 +142,9 @@ function migrateRankingSnapshotColumns(db: ReturnType<typeof getDb>): void {
 
   db.exec(`
     UPDATE monthly_ranking_snapshots
-    SET ranking_json = COALESCE(NULLIF(ranking_json, ''), top5_json)
-    WHERE ranking_json IS NULL OR ranking_json = '' OR ranking_json = '[]';
+    SET ranking_json = top5_json
+    WHERE (ranking_json IS NULL OR ranking_json = '' OR ranking_json = '[]')
+      AND top5_json IS NOT NULL AND top5_json NOT IN ('', '[]');
   `)
 
   db.exec(`
@@ -195,6 +203,7 @@ export function hasFinalRankingSnapshot(monthKey: string): boolean {
 
 export function saveRankingSnapshotToDb(
   snapshot: PersistedRankingSnapshot,
+  pages?: string[],
 ): { saved: boolean; reason?: string } {
   if (snapshot.top5.length === 0) {
     console.warn(
@@ -215,41 +224,49 @@ export function saveRankingSnapshotToDb(
   }
 
   try {
-    db.prepare(
-      `INSERT INTO monthly_ranking_snapshots (
-        month_key, year, month, start_date, end_date, ranking_json, top5_json,
-        source_count, valid_count, generated_at, finalized_at, status, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-      ON CONFLICT(month_key) DO UPDATE SET
-        year = excluded.year,
-        month = excluded.month,
-        start_date = excluded.start_date,
-        end_date = excluded.end_date,
-        ranking_json = excluded.ranking_json,
-        top5_json = excluded.top5_json,
-        source_count = excluded.source_count,
-        valid_count = excluded.valid_count,
-        generated_at = excluded.generated_at,
-        finalized_at = excluded.finalized_at,
-        status = excluded.status,
-        updated_at = datetime('now')
-      WHERE monthly_ranking_snapshots.status != 'FINAL'`,
-    ).run(
-      snapshot.monthKey,
-      snapshot.year,
-      snapshot.month,
-      snapshot.startDate,
-      snapshot.endDate,
-      JSON.stringify(snapshot.ranking),
-      JSON.stringify(snapshot.top5),
-      snapshot.sourceCount,
-      snapshot.validCount,
-      snapshot.generatedAt,
-      snapshot.finalizedAt,
-      snapshot.status,
-    )
+    return db.transaction(() => {
+      const result = db.prepare(
+        `INSERT INTO monthly_ranking_snapshots (
+          month_key, year, month, start_date, end_date, ranking_json, top5_json,
+          source_count, valid_count, generated_at, finalized_at, status, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(month_key) DO UPDATE SET
+          year = excluded.year,
+          month = excluded.month,
+          start_date = excluded.start_date,
+          end_date = excluded.end_date,
+          ranking_json = excluded.ranking_json,
+          top5_json = excluded.top5_json,
+          source_count = excluded.source_count,
+          valid_count = excluded.valid_count,
+          generated_at = excluded.generated_at,
+          finalized_at = excluded.finalized_at,
+          status = excluded.status,
+          updated_at = datetime('now')
+        WHERE monthly_ranking_snapshots.status != 'FINAL'
+          AND (excluded.status = 'FINAL' OR excluded.generated_at > monthly_ranking_snapshots.generated_at)`,
+      ).run(
+        snapshot.monthKey,
+        snapshot.year,
+        snapshot.month,
+        snapshot.startDate,
+        snapshot.endDate,
+        JSON.stringify(snapshot.ranking),
+        JSON.stringify(snapshot.top5),
+        snapshot.sourceCount,
+        snapshot.validCount,
+        snapshot.generatedAt,
+        snapshot.finalizedAt,
+        snapshot.status,
+      )
 
-    return { saved: true }
+      if (!result.changes) return { saved: false, reason: "already-saved" }
+      if (pages?.length && snapshot.status === "FINAL") {
+        db.prepare("INSERT INTO golf_close_evidence VALUES (?, ?, ?)")
+          .run(snapshot.monthKey, snapshot.generatedAt, JSON.stringify(pages))
+      }
+      return { saved: true }
+    })()
   } catch (error) {
     console.error(
       `[ranking-snapshots] DB 저장 실패 (${snapshot.monthKey}), cachePreserved:`,
