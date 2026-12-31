@@ -3,16 +3,25 @@ import { cookies } from "next/headers"
 import {
   ADMIN_COOKIE_NAME,
   getSessionCookieOptions,
+  isAdminAuthConfigured,
   issueAdminSession,
   verifyAdminPassword,
 } from "@/lib/admin/auth"
+import { ADMIN_AUTH_UNAVAILABLE_MESSAGE } from "@/lib/admin/constants-auth"
 
 export async function POST(request: Request) {
   try {
+    if (!isAdminAuthConfigured()) {
+      return NextResponse.json(
+        { success: false, error: ADMIN_AUTH_UNAVAILABLE_MESSAGE },
+        { status: 503 },
+      )
+    }
+
     const body = (await request.json()) as { password?: string }
     const password = body.password?.trim() ?? ""
 
-    if (!verifyAdminPassword(password)) {
+    if (!(await verifyAdminPassword(password))) {
       return NextResponse.json(
         { success: false, error: "비밀번호가 올바르지 않습니다." },
         { status: 401 },

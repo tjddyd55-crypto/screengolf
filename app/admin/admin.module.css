@@ -1210,6 +1210,23 @@
   text-align: center;
 }
 
+.loginPanel .formInput {
+  width: 100%;
+  margin: 8px 0 16px;
+}
+
+.loginPanel .btnPrimary {
+  width: 100%;
+}
+
+.drawerLinkButton {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
 .badge {
   display: inline-block;
   padding: 2px 8px;
