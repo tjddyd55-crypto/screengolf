@@ -50,6 +50,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  MemberGrant: "개인 리워드",
+  MemberRewardRule: "개인 리워드 정책",
   Announcement: "공지",
   User: "회원",
   Club: "동호회",

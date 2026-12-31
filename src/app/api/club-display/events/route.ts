@@ -40,6 +40,7 @@ export async function GET(request: Request) {
       success: true,
       data: {
         ...result.data,
+        cursor: String(result.data.cursor ?? ""),
         events: fresh,
       },
       stale: result.stale,
@@ -72,13 +73,13 @@ export async function POST(request: Request) {
       lastEventId: current.last_event_id,
       seenIds: current.last_event_id ? [current.last_event_id] : [],
     },
-    body.lastEventId ? [body.lastEventId] : [],
+    body.lastEventId ? [String(body.lastEventId)] : [],
   )
 
   const saved = saveEventCursor(
     unit.id,
     remembered.lastEventId,
-    body.cursor ?? remembered.lastEventId,
+    remembered.lastEventId === String(body.lastEventId) ? String(body.cursor || remembered.lastEventId) : current.last_cursor,
   )
 
   return NextResponse.json({ success: true, data: saved })

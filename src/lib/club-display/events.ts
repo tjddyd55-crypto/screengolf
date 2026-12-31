@@ -67,7 +67,10 @@ export function filterNewEvents(
   events: ClubDisplayEvent[],
   state: EventCursorState,
 ): ClubDisplayEvent[] {
-  return events.filter((event) => !isEventAlreadySeen(event.id, state))
+  return events
+    .filter(event => event.id != null && String(event.id).trim() !== "")
+    .map(event => ({ ...event, id: String(event.id) }))
+    .filter(event => !isEventAlreadySeen(event.id, state))
 }
 
 function toQueued(event: ClubDisplayEvent): QueuedDisplayEvent {

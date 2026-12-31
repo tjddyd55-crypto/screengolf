@@ -462,8 +462,8 @@ export default function AdminMembersPage() {
               className={styles.modalFormScroll}
             >
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>이름</label>
-                <input
+                <label htmlFor="pass-이름" className={styles.formLabel}>이름</label>
+                <input id="pass-이름"
                   className={styles.formInput}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -471,24 +471,24 @@ export default function AdminMembersPage() {
                 />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>닉네임</label>
-                <input
+                <label htmlFor="pass-닉네임" className={styles.formLabel}>닉네임</label>
+                <input id="pass-닉네임"
                   className={styles.formInput}
                   value={form.nickname}
                   onChange={(e) => setForm({ ...form, nickname: e.target.value })}
                 />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>연락처</label>
-                <input
+                <label htmlFor="pass-연락처" className={styles.formLabel}>연락처</label>
+                <input id="pass-연락처" type="tel" inputMode="tel"
                   className={styles.formInput}
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>요금제</label>
-                <select
+                <label htmlFor="pass-요금제" className={styles.formLabel}>요금제</label>
+                <select id="pass-요금제"
                   className={styles.formSelect}
                   value={form.plan_type_id}
                   onChange={(e) =>
@@ -505,8 +505,8 @@ export default function AdminMembersPage() {
                 </select>
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>만기일</label>
-                <input
+                <label htmlFor="pass-만기일" className={styles.formLabel}>만기일</label>
+                <input id="pass-만기일"
                   type="date"
                   className={styles.formInput}
                   value={form.expires_at}
@@ -514,8 +514,8 @@ export default function AdminMembersPage() {
                 />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>메모</label>
-                <textarea
+                <label htmlFor="pass-메모" className={styles.formLabel}>메모</label>
+                <textarea id="pass-메모"
                   className={styles.formTextarea}
                   value={form.memo}
                   onChange={(e) => setForm({ ...form, memo: e.target.value })}

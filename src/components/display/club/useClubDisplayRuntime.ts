@@ -74,6 +74,30 @@ export function useClubDisplayRuntime(input: {
   const ackIdsRef = useRef<number[]>([])
   const lastSuccessAtRef = useRef<string | null>(null)
 
+  const persistCursor = useCallback(
+    async (lastEventId: string | null, cursor: string | null) => {
+      try {
+        const response = await fetch("/api/club-display/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            unitCode: input.unitCode,
+            lastEventId,
+            cursor,
+          }),
+        })
+        return response.ok
+      } catch {
+        return false
+      }
+    },
+    [input.unitCode],
+  )
+
+  const pendingAck = useRef<string | null>(null)
+  const generation = useRef(0)
+  const busy = useRef(false)
+
   const playNextRef = useRef<() => void>(() => undefined)
 
   const playNext = useCallback(() => {
@@ -86,34 +110,20 @@ export function useClubDisplayRuntime(input: {
     playingRef.current = true
     setOverlay(next)
     overlayTimerRef.current = window.setTimeout(() => {
+      cursorRef.current = rememberEventIds(cursorRef.current, next.ids)
+      const ack = cursorRef.current.lastEventId
+      if (ack) void persistCursor(ack, ack).then(ok => {
+        if (!ok && cursorRef.current.lastEventId === ack) pendingAck.current = ack
+      })
       playingRef.current = false
       setOverlay(null)
       playNextRef.current()
     }, eventDurationMs(next))
-  }, [])
+  }, [persistCursor])
 
   useEffect(() => {
     playNextRef.current = playNext
   }, [playNext])
-
-  const persistCursor = useCallback(
-    async (lastEventId: string | null, cursor: string | null) => {
-      try {
-        await fetch("/api/club-display/events", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            unitCode: input.unitCode,
-            lastEventId,
-            cursor,
-          }),
-        })
-      } catch {
-        // 커서 저장 실패는 다음 주기에 재시도한다.
-      }
-    },
-    [input.unitCode],
-  )
 
   const loadQr = useCallback(async () => {
     try {
@@ -258,9 +268,23 @@ export function useClubDisplayRuntime(input: {
       const rankingPath = clubs
         ? `/api/club-display/ranking?clubs=${encodeURIComponent(clubs)}`
         : "/api/club-display/ranking"
+      const key = "club-ranking:" + deviceId + ":" + rankingPath
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(key) || "null")
+        if (Array.isArray(cached?.clubs)) {
+          setRanking(previous => previous ?? cached)
+          if (!lastSuccessAtRef.current) setStale(true)
+        }
+      } catch { /* Storage may be disabled. */ }
       const json = await readProxy<ClubRankingPayload>(rankingPath, deviceId)
       if (json.data) {
         setRanking(json.data)
+        if (!json.stale) {
+          const { month, clubs, tieRule, updatedAt, serverTime, generatedAt } = json.data
+          try {
+            sessionStorage.setItem(key, JSON.stringify({ month, clubs, tieRule, updatedAt, serverTime, generatedAt }))
+          } catch { /* Continue live playback without storage. */ }
+        }
         setStale(Boolean(json.stale))
         const nextSuccessAt = json.lastSuccessAt ?? new Date().toISOString()
         lastSuccessAtRef.current = nextSuccessAt
@@ -294,7 +318,13 @@ export function useClubDisplayRuntime(input: {
   }, [deviceId])
 
   const loadEvents = useCallback(async () => {
+    if (busy.current) return
+    busy.current = true
+    const run = generation.current
     try {
+      const ack = pendingAck.current
+      if (ack && await persistCursor(ack, ack) && pendingAck.current === ack) pendingAck.current = null
+      if (run !== generation.current || playingRef.current) return
       const after = cursorRef.current.lastEventId
       const json = await readProxy<ClubEventsPayload>(
         `/api/club-display/events?unit=${encodeURIComponent(input.unitCode)}${
@@ -302,18 +332,18 @@ export function useClubDisplayRuntime(input: {
         }`,
         deviceId,
       )
-      if (!json.data) return
+      if (run !== generation.current || !json.data || json.stale) return
       const fresh = filterNewEvents(json.data.events, cursorRef.current)
       if (fresh.length === 0) return
-      cursorRef.current = rememberEventIds(
-        cursorRef.current,
-        fresh.map((event) => event.id),
-      )
-      queueRef.current = enqueueDisplayEvents(queueRef.current, fresh)
-      await persistCursor(cursorRef.current.lastEventId, json.data.cursor)
+      // Keep chronological order so an achievement cannot acknowledge an earlier check-in.
+      for (const event of fresh.slice(0, 12)) {
+        queueRef.current = enqueueDisplayEvents(queueRef.current, [event])
+      }
       playNext()
     } catch {
       // 이벤트 폴링 실패는 화면을 비우지 않는다.
+    } finally {
+      if (run === generation.current) busy.current = false
     }
   }, [deviceId, input.unitCode, persistCursor, playNext])
 
@@ -381,6 +411,8 @@ export function useClubDisplayRuntime(input: {
 
     return () => {
       cancelled = true
+      generation.current++
+      busy.current = false
       timers.forEach((id) => window.clearInterval(id))
       if (overlayTimerRef.current != null) {
         window.clearTimeout(overlayTimerRef.current)
@@ -411,27 +443,6 @@ export function useClubDisplayRuntime(input: {
       }
     }
   }, [])
-
-  useEffect(() => {
-    if (!input.enabled) return
-    let cancelled = false
-    fetch(`/api/club-display/events?unit=${encodeURIComponent(input.unitCode)}`, {
-      cache: "no-store",
-    })
-      .then((res) => res.json())
-      .then((json: { cursor?: { last_event_id?: string | null } }) => {
-        if (cancelled) return
-        const last = json.cursor?.last_event_id ?? null
-        cursorRef.current = {
-          lastEventId: last,
-          seenIds: last ? [last] : [],
-        }
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [input.enabled, input.unitCode])
 
   return {
     qr,

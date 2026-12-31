@@ -107,6 +107,12 @@ describe("event de-dupe and queue", () => {
     expect(fresh.map((event) => event.id)).toEqual(["1002"])
   })
 
+  it("normalizes numeric event IDs before comparing stored text cursors", () => {
+    const raw = JSON.parse('[{"id":41},{"id":42}]')
+    const fresh = filterNewEvents(raw, { lastEventId: "41", seenIds: ["41"] })
+    expect(fresh.map(event => event.id)).toEqual(["42"])
+  })
+
   it("batches consecutive check-ins for the same club", () => {
     const queued = enqueueDisplayEvents(
       [],

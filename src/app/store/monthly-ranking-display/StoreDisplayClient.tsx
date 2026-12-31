@@ -337,7 +337,7 @@ export default function StoreDisplayClient({
             lineHeight: 1.1,
           }}
         >
-          우리 매장 순위
+          일산 가자 24시 스크린 골프 · 매장 순위
         </h1>
         <div
           style={{
