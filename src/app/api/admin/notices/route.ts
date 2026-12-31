@@ -2,7 +2,6 @@ import { NextResponse } from "next/server"
 import {
   createNotice,
   deleteNotice,
-  getNoticeById,
   listNotices,
   updateNotice,
 } from "@/lib/db/display-notices"

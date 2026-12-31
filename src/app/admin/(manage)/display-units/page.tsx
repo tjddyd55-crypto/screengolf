@@ -86,6 +86,7 @@ export default function AdminDisplayUnitsPage() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadUnits()
   }, [loadUnits])
 

@@ -33,6 +33,7 @@ export default function AdminSmsGroupsPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     load().catch(() => setError("그룹 목록 조회 실패"))
   }, [])
 

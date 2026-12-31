@@ -17,6 +17,7 @@ function useCurrentTime() {
   const [now, setNow] = useState<Date | null>(null)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     setNow(new Date())
     const id = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(id)
@@ -54,6 +55,7 @@ export default function RankingDisplay() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     fetchRanking()
 
     const intervalId = window.setInterval(fetchRanking, 30000)

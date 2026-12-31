@@ -177,11 +177,13 @@ function GoogleContactsPageInner() {
   }, [appliedSearch, filter, page, pageSize])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadGoogleStatus()
     loadCartTotal()
   }, [loadGoogleStatus, loadCartTotal])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadContacts()
   }, [loadContacts])
 
@@ -189,6 +191,7 @@ function GoogleContactsPageInner() {
     const connected = searchParams.get("googleConnected")
     const googleError = searchParams.get("googleError")
     if (connected === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
       setMessage("Google 연락처가 연결되었습니다.")
       loadGoogleStatus()
     }

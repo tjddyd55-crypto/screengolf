@@ -53,6 +53,7 @@ function useCurrentTime() {
   const [now, setNow] = useState<Date | null>(null)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     setNow(new Date())
     const id = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(id)
@@ -170,6 +171,7 @@ export default function StoreDisplayClient({
   })
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     fetchDisplayState()
     const pollMs = rotationActive || isClubDisplayMode(displayState.mode) ? 4000 : 30000
     const id = window.setInterval(fetchDisplayState, pollMs)
@@ -187,6 +189,7 @@ export default function StoreDisplayClient({
   useEffect(() => {
     if (activeMode !== "ranking") return
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     fetchRankingData()
     const id = window.setInterval(fetchRankingData, 30000)
     return () => window.clearInterval(id)

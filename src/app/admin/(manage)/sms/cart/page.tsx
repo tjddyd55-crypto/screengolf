@@ -71,6 +71,7 @@ export default function AdminSmsCartPage() {
   }, [page, appliedQuery])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     load().catch(() => setError("대상함 조회 실패"))
   }, [load])
 

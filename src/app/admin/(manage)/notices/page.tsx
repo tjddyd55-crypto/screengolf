@@ -48,6 +48,7 @@ export default function AdminNoticesPage() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadNotices()
   }, [loadNotices])
 

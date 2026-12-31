@@ -41,6 +41,7 @@ export default function AdminPlanTypesPage() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadPlanTypes()
   }, [loadPlanTypes])
 

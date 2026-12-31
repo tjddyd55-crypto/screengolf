@@ -22,7 +22,7 @@ export default async function Personal({searchParams}:{searchParams:Promise<{pag
       <ActionForm action={personalAction}>
         <input type="hidden" name="mode" value="new"/>
         <label className="block">상품명<input name="name" required maxLength={60} placeholder="골프공 3구" className={controlClass}/></label>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-3 gap-3">
           <label>달성 횟수<input name="target" type="number" min={1} required defaultValue={10} className={controlClass}/></label>
           <label>지급 수량<input name="quantity" type="number" min={1} required defaultValue={1} className={controlClass}/></label>
           <label>단위<input name="unit" required maxLength={8} defaultValue="개" className={controlClass}/></label>
@@ -44,7 +44,13 @@ export default async function Personal({searchParams}:{searchParams:Promise<{pag
       return <section key={r.id} className="ui-card">
         <p>{u?u.name+" · "+maskPhone(u.phone):"탈퇴 회원"} · {r.period==="all"?"누적":r.period} {r.milestone}회</p>
         <strong>{r.rule.name} {r.rule.quantity}{r.rule.unit}</strong>
-        {r.paidAt?<p>{formatKstDateTime(r.paidAt)} 지급 완료</p>:u?<ActionForm action={personalAction}>
+        {r.paidAt?<><p>{formatKstDateTime(r.paidAt)} 지급 완료</p><details><summary className="min-h-12 cursor-pointer py-3">지급 취소</summary>
+          <ActionForm action={personalAction}>
+            <input type="hidden" name="id" value={r.id}/><input type="hidden" name="mode" value="cancel"/>
+            <input type="hidden" name="paidAt" value={r.paidAt.toISOString()}/>
+            <label>취소 사유<input className={controlClass} required maxLength={200} name="reason"/></label>
+            <SubmitButton>취소 후 지급 대기로 변경</SubmitButton>
+          </ActionForm></details></>:u?<ActionForm action={personalAction}>
           <input type="hidden" name="id" value={r.id}/><input type="hidden" name="mode" value="pay"/>
           <SubmitButton>지급 완료</SubmitButton></ActionForm>:null}
       </section>

@@ -8,7 +8,8 @@
 .rail a[aria-current]{background:#185848;color:white;font-weight:700}
 .rail details{display:none}
 .content{min-width:0;width:100%;max-width:1480px;margin:auto;margin-block:0;padding:clamp(16px,3vw,42px);overflow-wrap:anywhere}
-.content :global(.bg-white){background:#1e293b;color:#e2e8f0}
+.content :global(.ui-card),.content :global(.bg-white){background:#1e293b;color:#e2e8f0}
+.content :global(.bg-emerald-50),.content :global(.bg-emerald-50.text-pine){color:#064e3b}
 .content :global(.text-pine){color:#6ce2c4}
 .content :where(input,select,textarea){color-scheme:dark;background-color:#17263b;color:#f1f5f9}
 .content :where(input,select,textarea,button){font-size: max(14px,1rem);min-height:44px}

@@ -1,3 +1,4 @@
+import { RegisterWorker } from "@/components/register-worker";
 import {headers} from "next/headers";
 import type { Metadata } from "next";
 import "@fontsource/noto-sans-kr/korean-400.css";
@@ -32,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             테스트 운영 중입니다. 실제 서비스 오픈 전이며, 매장 안내용 화면입니다.
           </p>
         ) : null}
+        {!display && <RegisterWorker />}
         {children}
       </body>
     </html>

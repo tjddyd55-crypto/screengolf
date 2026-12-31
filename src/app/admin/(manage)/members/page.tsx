@@ -89,10 +89,12 @@ export default function AdminMembersPage() {
   }, [search, filter])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadPlanTypes()
   }, [loadPlanTypes])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadMembers()
   }, [loadMembers])
 

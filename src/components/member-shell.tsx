@@ -30,13 +30,13 @@ export function MemberShell({
       </header>
       <div className="px-4 pb-28">{children}</div>
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white" aria-label="회원 메뉴">
-        <ul className="mx-auto grid max-w-lg grid-cols-6">
+        <ul className="mx-auto grid max-w-lg grid-cols-3 sm:grid-cols-6">
           {TABS.map((tab) => (
             <li key={tab.href}>
               <Link
                 href={tab.href}
                 data-testid={tab.testId}
-                className="flex min-h-16 items-center justify-center px-0.5 text-center text-[11px] font-semibold leading-4 tracking-tight whitespace-nowrap text-ink"
+                className="flex min-h-12 items-center justify-center px-0.5 text-center text-sm font-semibold leading-4 tracking-tight whitespace-nowrap text-ink"
               >
                 {tab.label}
               </Link>

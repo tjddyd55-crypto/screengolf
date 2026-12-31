@@ -184,6 +184,8 @@
 }
 
 .scoreRank {
+  white-space: nowrap;
+  line-height: 1.25;
   font-size: clamp(28px, 3.2vw, 56px);
   font-weight: 900;
 }

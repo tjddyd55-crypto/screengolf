@@ -43,10 +43,21 @@ export async function personalAction(_:ActionState,d:FormData):Promise<ActionSta
     }else if(mode==="pay"){
       const result=await tx.memberGrant.updateMany({where:{id,paidAt:null,cancelled:false},data:{paidAt:new Date(),paidBy:admin.id}})
       if(!result.count)return false
+    }else if(mode==="cancel"){
+      const reason=String(d.get("reason")??"").trim()
+      const paidAt=new Date(String(d.get("paidAt")??""))
+      if(!reason||reason.length>200||!Number.isFinite(paidAt.getTime()))return false
+      const grant=await tx.memberGrant.findFirst({where:{id,paidAt,cancelled:false}})
+      if(!grant)return false
+      const result=await tx.memberGrant.updateMany({where:{id,paidAt,cancelled:false},data:{paidAt:null,paidBy:null}})
+      if(!result.count)return false
+      await tx.adminAuditLog.create({data:{adminId:admin.id,action:"PERSONAL_CANCEL",entityType:"MemberGrant",entityId:id,metadata:{reason,paidAt:paidAt.toISOString(),paidBy:grant.paidBy}}})
+      return true
     }else return false
     await tx.adminAuditLog.create({data:{adminId:admin.id,action:"PERSONAL_"+String(mode).toUpperCase(),entityType:mode==="pay"?"MemberGrant":"MemberRewardRule",entityId:key}})
     return true
   })
   revalidatePath("/admin/personal")
-  return changed?{ok:"저장했습니다."}:{error:"이미 지급했거나 취소된 항목입니다."}
+  revalidatePath("/dashboard")
+  return changed?{ok:"저장했습니다."}:{error:"처리 상태 또는 취소 사유를 확인해 주세요."}
 }

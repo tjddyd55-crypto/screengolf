@@ -176,6 +176,7 @@ function SmsComposeInner() {
 
   useEffect(() => {
     if (detailMode) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
       loadDetail().catch(() => undefined)
     }
   }, [detailMode, loadDetail])

@@ -92,7 +92,7 @@ export async function submitWithdraw(): Promise<void> {
   redirect("/?withdrawn=1");
 }
 
-export async function submitAnonymize(_state: ActionState, _formData: FormData): Promise<ActionState> {
+export async function submitAnonymize(): Promise<ActionState> {
   const context = await actor();
   const result = await anonymizeSelf(context.user.id);
   if (!result.ok) return { error: result.message };

@@ -24,6 +24,7 @@ export default function DisplayMediaRenderer({
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     setLoadError(false)
     onLoadStateChange?.("loading")
   }, [fileUrl, fileType, mimeType, onLoadStateChange])

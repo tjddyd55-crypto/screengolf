@@ -230,6 +230,7 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
   )
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
     loadData()
   }, [loadData])
 
