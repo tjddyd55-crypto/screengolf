@@ -12,7 +12,7 @@ export default async function MemberLayout({ children }: { children: React.React
     redirect(`/login?next=${encodeURIComponent(next)}&reason=expired`);
   }
   return (
-    <MemberShell userName={context.user.name} clubName={context.current?.club.name ?? "소속 동호회 없음"}>
+    <MemberShell active={context.memberships.some(m => m.status === "ACTIVE" && m.club.status === "ACTIVE")}>
       {children}
     </MemberShell>
   );
