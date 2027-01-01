@@ -38,7 +38,10 @@ async function collect(started: Date) {
       year, month, ranking, top5: takeTop(ranking, 5),
       sourceCount: players.length, validCount: ranking.length,
       status: phase === "close" ? "FINAL" : "RECOVERED",
-      capturedAt: started, pages,
+      capturedAt: started,
+      completedAt: end,
+      closeBasisAt: phase === "close" ? started : null,
+      pages,
     })
   } catch (error) {
     if (started.getTime() >= newestLiveRequest) markRankingDelayed()

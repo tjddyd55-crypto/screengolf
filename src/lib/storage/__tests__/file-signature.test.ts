@@ -30,6 +30,14 @@ function pdfBuffer(): Buffer {
   return Buffer.from("%PDF-1.7 sample")
 }
 
+function mp4Buffer(): Buffer {
+  const buf = Buffer.alloc(24)
+  buf.writeUInt32BE(24, 0)
+  buf.write("ftyp", 4, "ascii")
+  buf.write("isom", 8, "ascii")
+  return buf
+}
+
 describe("file-signature", () => {
   it("정상 PNG 허용", () => {
     const result = validateUploadBuffer(pngBuffer(), "notice.png", "image/png")
@@ -143,6 +151,12 @@ describe("file-signature", () => {
   it("JPEG 네 번째 바이트를 E0으로 제한하지 않는다", () => {
     expect(detectFileSignature(jpegExifBuffer())?.kind).toBe("jpeg")
     expect(detectFileSignature(jpegJfifBuffer())?.kind).toBe("jpeg")
+  })
+
+  it("정상 MP4 허용", () => {
+    const result = validateUploadBuffer(mp4Buffer(), "clip.mp4", "video/mp4")
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.detected.fileType).toBe("video")
   })
 })
 

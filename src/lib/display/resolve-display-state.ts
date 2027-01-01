@@ -145,6 +145,17 @@ export function resolveDisplayState(unitCode?: string): DisplayStatePayload {
   const broadcast = getUnitBroadcastState(unit.id)
 
   if (broadcast.status === "WAITING") {
+    if (broadcast.reason === "ASSET_MISSING") {
+      return {
+        mode: "ranking",
+        scene: broadcast.currentSceneId && broadcast.currentSceneName
+          ? { id: broadcast.currentSceneId, name: broadcast.currentSceneName }
+          : undefined,
+        broadcastStatus: "BROADCASTING",
+        hasRenderableContent: true,
+        fallbackReason: "ASSET_MISSING",
+      }
+    }
     return buildWaitingState()
   }
 
@@ -162,6 +173,15 @@ export function resolveDisplayState(unitCode?: string): DisplayStatePayload {
         scene: { id: scene.id, name: scene.name },
       })
       if (resolved) return resolved
+      if (scene.mode === "media_full" || scene.mode === "media_split") {
+        return {
+          mode: "ranking",
+          scene: { id: scene.id, name: scene.name },
+          broadcastStatus: "BROADCASTING",
+          hasRenderableContent: true,
+          fallbackReason: "ASSET_MISSING",
+        }
+      }
     }
   }
 

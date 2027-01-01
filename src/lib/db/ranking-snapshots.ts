@@ -15,6 +15,9 @@ export type PersistedRankingSnapshot = {
   validCount: number
   generatedAt: string
   finalizedAt: string | null
+  collectionStartedAt: string | null
+  collectionCompletedAt: string | null
+  closeBasisAt: string | null
   status: SnapshotStatus
 }
 
@@ -30,6 +33,9 @@ type SnapshotRow = {
   valid_count: number
   generated_at: string
   finalized_at: string | null
+  collection_started_at?: string | null
+  collection_completed_at?: string | null
+  close_basis_at?: string | null
   status: SnapshotStatus
 }
 
@@ -48,9 +54,16 @@ function mapRow(row: SnapshotRow): PersistedRankingSnapshot {
     validCount: row.valid_count,
     generatedAt: row.generated_at,
     finalizedAt: row.finalized_at,
+    collectionStartedAt: row.collection_started_at ?? null,
+    collectionCompletedAt: row.collection_completed_at ?? null,
+    closeBasisAt: row.close_basis_at ?? null,
     status: row.status,
   }
 }
+
+const SNAPSHOT_SELECT = `month_key, year, month, start_date, end_date, ranking_json, top5_json,
+              source_count, valid_count, generated_at, finalized_at, status,
+              collection_started_at, collection_completed_at, close_basis_at`
 
 function ensureRankingSnapshotTable(): void {
   const db = getDb()
@@ -125,6 +138,24 @@ function migrateRankingSnapshotColumns(db: ReturnType<typeof getDb>): void {
       "ALTER TABLE monthly_ranking_snapshots ADD COLUMN status TEXT NOT NULL DEFAULT 'RECOVERED'",
     )
   }
+  if (!names.has("updated_at")) {
+    db.exec(
+      "ALTER TABLE monthly_ranking_snapshots ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''",
+    )
+  }
+  if (!names.has("collection_started_at")) {
+    db.exec(
+      "ALTER TABLE monthly_ranking_snapshots ADD COLUMN collection_started_at TEXT",
+    )
+  }
+  if (!names.has("collection_completed_at")) {
+    db.exec(
+      "ALTER TABLE monthly_ranking_snapshots ADD COLUMN collection_completed_at TEXT",
+    )
+  }
+  if (!names.has("close_basis_at")) {
+    db.exec("ALTER TABLE monthly_ranking_snapshots ADD COLUMN close_basis_at TEXT")
+  }
 
   if (names.has("fixed_at")) {
     db.exec(`
@@ -168,8 +199,7 @@ export function loadAllRankingSnapshotsFromDb(): PersistedRankingSnapshot[] {
 
   const rows = db
     .prepare(
-      `SELECT month_key, year, month, start_date, end_date, ranking_json, top5_json,
-              source_count, valid_count, generated_at, finalized_at, status
+      `SELECT ${SNAPSHOT_SELECT}
        FROM monthly_ranking_snapshots
        ORDER BY month_key ASC`,
     )
@@ -186,8 +216,7 @@ export function getRankingSnapshotFromDb(
 
   const row = db
     .prepare(
-      `SELECT month_key, year, month, start_date, end_date, ranking_json, top5_json,
-              source_count, valid_count, generated_at, finalized_at, status
+      `SELECT ${SNAPSHOT_SELECT}
        FROM monthly_ranking_snapshots
        WHERE month_key = ?`,
     )
@@ -228,8 +257,9 @@ export function saveRankingSnapshotToDb(
       const result = db.prepare(
         `INSERT INTO monthly_ranking_snapshots (
           month_key, year, month, start_date, end_date, ranking_json, top5_json,
-          source_count, valid_count, generated_at, finalized_at, status, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+          source_count, valid_count, generated_at, finalized_at, status, updated_at,
+          collection_started_at, collection_completed_at, close_basis_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?)
         ON CONFLICT(month_key) DO UPDATE SET
           year = excluded.year,
           month = excluded.month,
@@ -242,7 +272,10 @@ export function saveRankingSnapshotToDb(
           generated_at = excluded.generated_at,
           finalized_at = excluded.finalized_at,
           status = excluded.status,
-          updated_at = datetime('now')
+          updated_at = datetime('now'),
+          collection_started_at = excluded.collection_started_at,
+          collection_completed_at = excluded.collection_completed_at,
+          close_basis_at = excluded.close_basis_at
         WHERE monthly_ranking_snapshots.status != 'FINAL'
           AND (excluded.status = 'FINAL' OR excluded.generated_at > monthly_ranking_snapshots.generated_at)`,
       ).run(
@@ -258,12 +291,19 @@ export function saveRankingSnapshotToDb(
         snapshot.generatedAt,
         snapshot.finalizedAt,
         snapshot.status,
+        snapshot.collectionStartedAt,
+        snapshot.collectionCompletedAt,
+        snapshot.closeBasisAt,
       )
 
       if (!result.changes) return { saved: false, reason: "already-saved" }
       if (pages?.length && snapshot.status === "FINAL") {
         db.prepare("INSERT INTO golf_close_evidence VALUES (?, ?, ?)")
-          .run(snapshot.monthKey, snapshot.generatedAt, JSON.stringify(pages))
+          .run(
+            snapshot.monthKey,
+            snapshot.closeBasisAt ?? snapshot.collectionStartedAt ?? snapshot.generatedAt,
+            JSON.stringify(pages),
+          )
       }
       return { saved: true }
     })()

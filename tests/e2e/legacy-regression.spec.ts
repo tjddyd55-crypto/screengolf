@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import { formatKstDateTime, kstDateString } from "../../src/lib/kst";
+import { enableDailyBenefitsForTest } from "./benefit-settings";
 
 for (const line of readFileSync(".env", "utf8").split("\n")) {
   const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
@@ -211,6 +212,7 @@ test("동호회 신청 승인·보류·거절", async ({ page }) => {
 });
 
 test("같은 날 중복 체크인과 혜택 재사용을 막고 동시 혜택 요청은 한 건만 남긴다", async ({ page, browser }) => {
+  await enableDailyBenefitsForTest(prisma);
   const suffix = String(Date.now()).slice(-6);
   const phones = [`01075${suffix}`, `01076${suffix}`, `01077${suffix}`, `01078${suffix}`, `01079${suffix}`];
   const users: { id: string }[] = [];

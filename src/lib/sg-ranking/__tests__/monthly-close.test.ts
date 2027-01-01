@@ -34,7 +34,13 @@ it("locks 23:50 KST, ignores later SG changes and keeps the last checkpoint on m
     await vi.advanceTimersByTimeAsync(5000)
     cron.stopCronRefresh()
     const original = read()
-    expect(original).toMatchObject({status:"FINAL", generatedAt:"2026-12-31T14:50:00.000Z"})
+    expect(original).toMatchObject({
+      status:"FINAL",
+      generatedAt:"2026-12-31T14:50:00.000Z",
+      collectionStartedAt:"2026-12-31T14:50:00.000Z",
+      collectionCompletedAt:"2026-12-31T14:51:15.000Z",
+      closeBasisAt:"2026-12-31T14:50:00.000Z",
+    })
     expect(original?.ranking).toHaveLength(12)
     expect(original?.top5[0].handicap).toBe(-7)
     expect(getDb().prepare("SELECT pages_json FROM golf_close_evidence").get())

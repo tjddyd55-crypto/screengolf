@@ -24,7 +24,19 @@ function encodeContentDispositionFilename(filename: string): string {
   return `inline; filename="${ascii}"; filename*=UTF-8''${encoded}`
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+function parseRange(header: string | null, size: number): { start: number; end: number } | null {
+  if (!header) return null
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!match) return null
+  const start = match[1] ? Number(match[1]) : 0
+  const end = match[2] ? Number(match[2]) : size - 1
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end >= size || start > end) {
+    return null
+  }
+  return { start, end }
+}
+
+export async function GET(request: Request, context: RouteContext) {
   try {
     const { id: rawId } = await context.params
     const id = parseId(rawId)
@@ -45,25 +57,43 @@ export async function GET(_request: Request, context: RouteContext) {
     const absolutePath = resolveStoredFilePath(meta.storedName)
     const stats = getFileStats(meta.storedName)
 
-    console.log(
-      `[display-assets] assetId=${id} exists=${stats.exists} size=${stats.sizeBytes ?? 0} mime=${meta.mimeType}`,
-    )
-
-    if (!absolutePath || !stats.exists) {
+    if (!absolutePath || !stats.exists || stats.sizeBytes == null) {
       return new NextResponse("Not Found", { status: 404 })
     }
 
-    const fileBuffer = fs.readFileSync(absolutePath)
+    const size = stats.sizeBytes
+    const range = parseRange(request.headers.get("range"), size)
+    const headers = {
+      "Content-Type": meta.mimeType,
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": encodeContentDispositionFilename(
+        meta.originalName || meta.title || meta.storedName,
+      ),
+      "Cache-Control": "public, max-age=300",
+    }
 
+    if (range) {
+      const length = range.end - range.start + 1
+      const fd = fs.openSync(absolutePath, "r")
+      const buffer = Buffer.alloc(length)
+      fs.readSync(fd, buffer, 0, length, range.start)
+      fs.closeSync(fd)
+      return new NextResponse(buffer, {
+        status: 206,
+        headers: {
+          ...headers,
+          "Content-Length": String(length),
+          "Content-Range": `bytes ${range.start}-${range.end}/${size}`,
+        },
+      })
+    }
+
+    const fileBuffer = fs.readFileSync(absolutePath)
     return new NextResponse(fileBuffer, {
       status: 200,
       headers: {
-        "Content-Type": meta.mimeType,
+        ...headers,
         "Content-Length": String(fileBuffer.length),
-        "Content-Disposition": encodeContentDispositionFilename(
-          meta.originalName || meta.title || meta.storedName,
-        ),
-        "Cache-Control": "public, max-age=300",
       },
     })
   } catch (error) {

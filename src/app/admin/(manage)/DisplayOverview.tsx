@@ -27,6 +27,7 @@ type DisplayUnitCard = {
   broadcast_status?: DisplayBroadcastStatus
   has_renderable_content?: boolean
   broadcast_label?: string
+  broadcast_reason?: string
   current_scene_name?: string | null
   mode_label?: string | null
 }
@@ -216,7 +217,9 @@ export default function AdminHomePage() {
                 </p>
               ) : status === "WAITING" ? (
                 <p className={styles.appliedMetaLine}>
-                  {getBroadcastStatusHint("WAITING")}
+                  {unit.broadcast_reason === "ASSET_MISSING"
+                    ? "미디어 파일이 없거나 손상되어 송출할 수 없습니다. 전광판은 골프 순위로 복귀합니다."
+                    : getBroadcastStatusHint("WAITING")}
                 </p>
               ) : (
                 <>

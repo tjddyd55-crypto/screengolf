@@ -120,8 +120,12 @@ export function validateSceneConfig(input: {
     if (!input.media_full_file_id) {
       throw new Error("가로 전체 화면 Scene에는 파일이 필요합니다.")
     }
-    if (!getDisplayAssetById(input.media_full_file_id)) {
+    const asset = getDisplayAssetById(input.media_full_file_id)
+    if (!asset) {
       throw new Error("전체 화면 파일을 찾을 수 없습니다.")
+    }
+    if (asset.file_missing) {
+      throw new Error("파일이 누락된 미디어는 새로 적용할 수 없습니다.")
     }
     return
   }
@@ -130,11 +134,16 @@ export function validateSceneConfig(input: {
     if (!input.media_left_file_id || !input.media_right_file_id) {
       throw new Error("세로 2분할 Scene에는 왼쪽/오른쪽 파일이 모두 필요합니다.")
     }
-    if (!getDisplayAssetById(input.media_left_file_id)) {
+    const left = getDisplayAssetById(input.media_left_file_id)
+    const right = getDisplayAssetById(input.media_right_file_id)
+    if (!left) {
       throw new Error("왼쪽 파일을 찾을 수 없습니다.")
     }
-    if (!getDisplayAssetById(input.media_right_file_id)) {
+    if (!right) {
       throw new Error("오른쪽 파일을 찾을 수 없습니다.")
+    }
+    if (left.file_missing || right.file_missing) {
+      throw new Error("파일이 누락된 미디어는 새로 적용할 수 없습니다.")
     }
   }
 }

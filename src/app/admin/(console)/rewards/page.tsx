@@ -41,7 +41,7 @@ export default async function RewardsAdminPage({ searchParams }: { searchParams:
         <Field label="확정 방식"><select name="confirmMode" defaultValue={editing?.confirmMode ?? "INSTANT"} className={controlClass}><option value="INSTANT">즉시 달성</option><option value="MONTH_CLOSE">월 마감 후 확정</option></select></Field>
         <label className="flex min-h-12 items-center gap-2 text-base"><input type="checkbox" name="allowDuplicate" defaultChecked={editing?.allowDuplicate} /> 중복 지급 허용</label>
         <label className="flex min-h-12 items-center gap-2 text-base"><input type="checkbox" name="displayPublic" defaultChecked={editing?.displayPublic ?? true} /> 전광판 공개</label>
-        <label className="flex min-h-12 items-center gap-2 text-base"><input type="checkbox" name="isActive" defaultChecked={editing?.isActive ?? true} /> 활성화</label>
+        <label className="flex min-h-12 items-center gap-2 text-base"><input type="checkbox" name="isActive" defaultChecked={editing?.isActive ?? false} /> 활성화</label>
         <SubmitButton>{editing ? "상품 정책 수정" : "상품 정책 저장"}</SubmitButton>
       </ActionForm>
       <section className="space-y-2">
@@ -51,7 +51,10 @@ export default async function RewardsAdminPage({ searchParams }: { searchParams:
             <p className="font-bold">{event.title}</p>
             <p>{event.startsOn} ~ {event.endsOn} · {event.isActive ? "활성" : "비활성"} · {event.displayPublic ? "전광판 공개" : "전광판 비공개"}</p>
             <p>{event.tiers.map((tier) => `${tier.targetCount}회 ${tier.rewardName} ${tier.quantity}개`).join(" / ")}</p>
-            {event.tiers[0]?.imageId ? <img src={`/api/media/${event.tiers[0].imageId}`} alt="" className="mt-2 max-h-32 rounded-2xl" /> : null}
+            {event.tiers[0]?.imageId ? (
+              // eslint-disable-next-line @next/next/no-img-element -- Admin preview uses the authenticated media route.
+              <img src={`/api/media/${event.tiers[0].imageId}`} alt="" className="mt-2 max-h-32 rounded-2xl" />
+            ) : null}
             <a href={`/admin/rewards?eventId=${event.id}`} className="mt-2 inline-flex min-h-11 items-center font-semibold text-pine">정책 수정</a>
           </article>
         ))}

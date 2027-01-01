@@ -171,7 +171,9 @@ test.describe("existing display URLs", () => {
   }) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto(DISPLAY_1)
-    await expect(page.getByTestId("pairing-code")).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId("pairing-code")).toHaveText(/^[A-Z0-9]{8}$/, {
+      timeout: 20_000,
+    })
     const pairingCode = (await page.getByTestId("pairing-code").innerText()).trim()
     expect(pairingCode).toMatch(/^[A-Z0-9]{8}$/)
 

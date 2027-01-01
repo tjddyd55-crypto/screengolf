@@ -8,8 +8,8 @@ export type PreviewAsset = {
   title: string
   file_url?: string
   fileUrl?: string
-  file_type?: "image" | "pdf"
-  fileType?: "image" | "pdf"
+  file_type?: "image" | "pdf" | "video"
+  fileType?: "image" | "pdf" | "video"
   mime_type?: string
   mimeType?: string
   original_name?: string
@@ -39,7 +39,7 @@ function resolveUrl(asset: PreviewAsset): string {
   return asset.file_url || asset.fileUrl || ""
 }
 
-function resolveType(asset: PreviewAsset): "image" | "pdf" {
+function resolveType(asset: PreviewAsset): "image" | "pdf" | "video" {
   return asset.file_type || asset.fileType || "image"
 }
 

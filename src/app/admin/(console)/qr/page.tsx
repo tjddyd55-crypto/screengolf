@@ -2,7 +2,7 @@ import { issueQrAction, revokeQrAction } from "@/app/actions/admin";
 import { rotateQrAction, saveQrSettingsAction } from "@/app/actions/rewards";
 import { ActionForm, Field, SubmitButton, controlClass } from "@/components/action-form";
 import { prisma } from "@/lib/prisma";
-import { qrUrlById } from "@/server/checkin";
+import { qrDownloadIssue, qrUrlById } from "@/server/checkin";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getSettings } from "@/server/settings";
 
@@ -13,8 +13,8 @@ export default async function QrAdminPage({ searchParams }: { searchParams: Prom
   const codes = await prisma.qrCode.findMany({ orderBy: { createdAt: "desc" } });
   const realtimeOnly = settings.qrMode === "REALTIME";
   const urls = realtimeOnly
-    ? codes.map((code) => ({ id: code.id, url: null as string | null, active: code.isActive, label: code.label }))
-    : await Promise.all(codes.map(async (code) => ({ id: code.id, url: await qrUrlById(code.id), active: code.isActive, label: code.label })));
+    ? codes.map((code) => ({ id: code.id, url: null as string | null, issue: null as string | null, active: code.isActive, label: code.label }))
+    : await Promise.all(codes.map(async (code) => ({ id: code.id, url: await qrUrlById(code.id), issue: await qrDownloadIssue(code.id), active: code.isActive, label: code.label })));
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">QR 코드</h1>
@@ -53,7 +53,7 @@ export default async function QrAdminPage({ searchParams }: { searchParams: Prom
                 </div>
               </>
             ) : (
-              <p className="mt-1 text-sm text-muted">실시간 모드에서는 고정 QR 주소를 표시하지 않습니다.</p>
+              <p className="mt-1 text-sm text-muted">{realtimeOnly ? "실시간 모드에서는 고정 QR 주소를 표시하지 않습니다." : (code.issue ?? "고정 QR 다운로드 주소를 만들지 못했습니다.")}</p>
             )}
             {code.active && query.confirm === code.id ? (
               <form action={revokeQrAction} className="mt-3 space-y-2">

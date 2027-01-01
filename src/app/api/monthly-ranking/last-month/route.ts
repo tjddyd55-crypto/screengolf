@@ -16,8 +16,12 @@ export async function GET() {
       source: "sqlite", status: saved.status, generatedAt: saved.generatedAt,
       sourceCount: saved.sourceCount, validCount: saved.validCount,
     } : undefined,
-    updatedAt: saved?.generatedAt,
+    updatedAt: saved?.collectionCompletedAt ?? saved?.generatedAt ?? null,
+    collectionStartedAt: saved?.collectionStartedAt ?? null,
+    collectionCompletedAt: saved?.collectionCompletedAt ?? null,
+    closeBasisAt: saved?.closeBasisAt ?? null,
     finalized: saved?.status === "FINAL",
     stale: !saved,
+    status: saved?.top5.length ? "ready" : "waiting",
   })
 }

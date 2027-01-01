@@ -27,6 +27,9 @@ export type SnapshotRecord = {
   sourceCount: number
   validCount: number
   status: SnapshotStatus
+  collectionStartedAt: string | null
+  collectionCompletedAt: string | null
+  closeBasisAt: string | null
 }
 
 type SnapshotJsonRecord = {
@@ -38,6 +41,9 @@ type SnapshotJsonRecord = {
   status?: SnapshotStatus
   sourceCount?: number
   validCount?: number
+  collectionStartedAt?: string | null
+  collectionCompletedAt?: string | null
+  closeBasisAt?: string | null
 }
 
 type MonthlyCache = {
@@ -53,6 +59,7 @@ type MonthlyCache = {
     ranking: RankedPlayer[]
   } | null
   lastRefreshedAt: Date | null
+  currentMonthCollected: boolean
 }
 
 const cache: MonthlyCache = {
@@ -60,6 +67,7 @@ const cache: MonthlyCache = {
   lastMonthSnapshots: {},
   currentMonth: null,
   lastRefreshedAt: null,
+  currentMonthCollected: false,
 }
 
 function toSnapshotRecord(record: PersistedRankingSnapshot): SnapshotRecord {
@@ -74,6 +82,9 @@ function toSnapshotRecord(record: PersistedRankingSnapshot): SnapshotRecord {
     sourceCount: record.sourceCount,
     validCount: record.validCount,
     status: record.status,
+    collectionStartedAt: record.collectionStartedAt,
+    collectionCompletedAt: record.collectionCompletedAt,
+    closeBasisAt: record.closeBasisAt,
   }
 }
 
@@ -93,7 +104,12 @@ function toPersistedSnapshot(
     validCount: record.validCount,
     generatedAt: record.fixedAt.toISOString(),
     finalizedAt:
-      record.status === "FINAL" ? record.fixedAt.toISOString() : null,
+      record.status === "FINAL"
+        ? (record.closeBasisAt ?? record.fixedAt.toISOString())
+        : null,
+    collectionStartedAt: record.collectionStartedAt,
+    collectionCompletedAt: record.collectionCompletedAt,
+    closeBasisAt: record.closeBasisAt,
     status: record.status,
   }
 }
@@ -127,6 +143,9 @@ function loadSnapshotsFromJson(): Record<string, SnapshotRecord> {
         sourceCount: value.sourceCount ?? value.top5.length,
         validCount: value.validCount ?? value.top5.length,
         status: value.status ?? "RECOVERED",
+        collectionStartedAt: value.collectionStartedAt ?? null,
+        collectionCompletedAt: value.collectionCompletedAt ?? null,
+        closeBasisAt: value.closeBasisAt ?? null,
       }
     }
 
@@ -160,6 +179,9 @@ function saveSnapshotsToJson(snapshots: Record<string, SnapshotRecord>): void {
         status: snapshot.status,
         sourceCount: snapshot.sourceCount,
         validCount: snapshot.validCount,
+        collectionStartedAt: snapshot.collectionStartedAt,
+        collectionCompletedAt: snapshot.collectionCompletedAt,
+        closeBasisAt: snapshot.closeBasisAt,
       }
     }
 
@@ -289,6 +311,8 @@ export function hasPersistedLastMonthSnapshot(
 
 export type SaveLastMonthSnapshotInput = {
   capturedAt?: Date
+  completedAt?: Date
+  closeBasisAt?: Date | null
   pages?: string[]
   year: number
   month: number
@@ -331,6 +355,7 @@ export function setLastMonthSnapshot(
 
   const range = getMonthDateRange(year, month)
   const generatedAt = input.capturedAt ?? new Date()
+  const completedAt = input.completedAt ?? null
   const snapshot: SnapshotRecord = {
     year,
     month,
@@ -342,6 +367,9 @@ export function setLastMonthSnapshot(
     sourceCount,
     validCount,
     status,
+    collectionStartedAt: input.capturedAt ? input.capturedAt.toISOString() : null,
+    collectionCompletedAt: completedAt ? completedAt.toISOString() : null,
+    closeBasisAt: input.closeBasisAt ? input.closeBasisAt.toISOString() : null,
   }
 
   const saveResult = saveRankingSnapshotToDb(
@@ -388,10 +416,24 @@ export function setCurrentMonthCache(
   ranking: RankedPlayer[],
 ): void {
   const previous = cache.currentMonth
-  refreshDelayed = Boolean(!ranking.length && previous?.year === year &&
-    previous.month === month && previous.ranking.length)
-  if (!refreshDelayed) cache.currentMonth = { year, month, ranking }
+  const sameMonth = previous?.year === year && previous.month === month
+  if (!ranking.length && sameMonth && previous.ranking.length) {
+    refreshDelayed = true
+    cache.lastRefreshedAt = new Date()
+    return
+  }
+  refreshDelayed = false
+  cache.currentMonth = { year, month, ranking }
+  cache.currentMonthCollected = true
   cache.lastRefreshedAt = new Date()
+}
+
+export function hasCollectedCurrentMonth(year: number, month: number): boolean {
+  return Boolean(
+    cache.currentMonthCollected &&
+    cache.currentMonth?.year === year &&
+    cache.currentMonth.month === month,
+  )
 }
 
 export function getLastMonthCache(): MonthlyCache["lastMonth"] {

@@ -1,7 +1,16 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { readBoard, keepSameMonth, type Board, type Feed } from "@/lib/sg-ranking/display-feed"
+import { readBoard, keepSameMonth, currentMonthEmptyMessage, type Board, type Feed } from "@/lib/sg-ranking/display-feed"
+import {
+  nextRetryDelayMs,
+  readCachedBoard,
+  readCachedScene,
+  readCachedUpdatedAt,
+  writeCachedBoard,
+  writeCachedScene,
+} from "@/lib/display/offline-store"
+import { RegisterDisplayWorker } from "@/components/display/RegisterDisplayWorker"
 import { formatHandicap } from "@/lib/format-handicap"
 import type { NoticeTheme } from "@/lib/admin/constants"
 import type { DisplayStatePayload } from "@/lib/display/types"
@@ -83,15 +92,18 @@ type StoreDisplayClientProps = {
   unitCode?: string
 }
 
-function watchRanking(feed: Feed, update: React.Dispatch<React.SetStateAction<Board | null>>) {
-  const key = "gaja:golf:v1:" + feed
+function watchRanking(
+  feed: Feed,
+  update: React.Dispatch<React.SetStateAction<Board | null>>,
+  onNetwork: (ok: boolean) => void,
+) {
   let stopped = false
   let busy = false
+  let attempt = 0
+  let timer = 0
   const controller = new AbortController()
-  try {
-    const cached = readBoard(feed, JSON.parse(sessionStorage.getItem(key) ?? "null"))
-    if (cached) update(previous => previous ?? { ...cached, stale: true })
-  } catch { /* Storage may be unavailable on a kiosk. */ }
+  const cached = readCachedBoard(feed)
+  if (cached) update(previous => previous ?? { ...cached, stale: true, status: cached.data.length ? "delayed" : cached.status })
 
   async function refresh() {
     if (busy || stopped) return
@@ -104,25 +116,37 @@ function watchRanking(feed: Feed, update: React.Dispatch<React.SetStateAction<Bo
       const board = response.ok ? readBoard(feed, await response.json()) : null
       if (stopped) return
       if (!board) {
-        update(previous => keepSameMonth(previous, feed))
+        onNetwork(false)
+        update(previous => keepSameMonth(previous, feed) ?? readCachedBoard(feed))
+        schedule(nextRetryDelayMs(attempt++))
         return
       }
+      attempt = 0
+      onNetwork(true)
       update(board)
-      try {
-        sessionStorage.setItem(key, JSON.stringify({ success: true, ...board }))
-      } catch { /* The in-memory ranking remains available. */ }
+      writeCachedBoard(feed, board)
+      schedule(30000)
     } catch {
-      if (!stopped) update(previous => keepSameMonth(previous, feed))
+      if (!stopped) {
+        onNetwork(false)
+        update(previous => keepSameMonth(previous, feed) ?? readCachedBoard(feed))
+        schedule(nextRetryDelayMs(attempt++))
+      }
     } finally {
       busy = false
     }
   }
+
+  function schedule(delay: number) {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => { void refresh() }, delay)
+  }
+
   void refresh()
-  const timer = window.setInterval(refresh, 30000)
   return () => {
     stopped = true
     controller.abort()
-    window.clearInterval(timer)
+    window.clearTimeout(timer)
   }
 }
 
@@ -138,17 +162,35 @@ export default function StoreDisplayClient({
   const [currentBoard, setCurrentMonth] =
     useState<Board | null>(null)
   const [rotationTick, setRotationTick] = useState(0)
+  const [offline, setOffline] = useState(false)
+  const [stateReady, setStateReady] = useState(false)
   const now = useCurrentTime()
 
   const fetchDisplayState = useCallback(async () => {
     try {
       const res = await fetch(stateApiPath, { cache: "no-store" })
       const json = (await res.json()) as DisplayStateResponse
-      if (res.ok && json.success && json.mode) setDisplayState(json)
+      if (res.ok && json.success && json.mode) {
+        setDisplayState(json)
+        writeCachedScene(unitCode, json)
+        setOffline(false)
+        setStateReady(true)
+        return
+      }
+      throw new Error("display-state-unavailable")
     } catch (error) {
       console.error("[store-display] display-state 로딩 실패:", error)
+      const cached = readCachedScene(unitCode)
+      if (cached) {
+        setDisplayState({ success: true, ...cached })
+        setOffline(true)
+        setStateReady(true)
+        return
+      }
+      setOffline(true)
+      setStateReady(true)
     }
-  }, [stateApiPath])
+  }, [stateApiPath, unitCode])
 
   const rotation = displayState.rotation
   const emergencyNoticeActive = Boolean(rotation?.emergencyNotice)
@@ -196,40 +238,75 @@ export default function StoreDisplayClient({
   }, [rotationActive])
 
   useEffect(() => {
-    if (activeMode !== "ranking") return
-
     const stop = (["current-month", "last-month"] as const).map(feed =>
-      watchRanking(feed, feed === "current-month" ? setCurrentMonth : setLastMonth),
+      watchRanking(
+        feed,
+        feed === "current-month" ? setCurrentMonth : setLastMonth,
+        (ok) => { if (!ok) setOffline(true) },
+      ),
     )
     return () => stop.forEach(cancel => cancel())
-  }, [activeMode])
+  }, [])
 
   void rotationTick
 
-  if (activeMode === "club_qr") {
+  if (!stateReady && !currentBoard && !lastBoard && !readCachedBoard("current-month") && !readCachedScene(unitCode)) {
+    return (
+      <>
+        <RegisterDisplayWorker />
+        <div style={{ width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0b1220", color: "#94a3b8", fontFamily: "Pretendard, sans-serif", fontSize: 28 }}>
+          일산 가자 24시 스크린 골프 · 전광판을 불러오는 중입니다.
+        </div>
+      </>
+    )
+  }
+
+  if (offline && !currentBoard && !lastBoard && !readCachedBoard("current-month") && !readCachedScene(unitCode)) {
+    return (
+      <>
+        <RegisterDisplayWorker />
+        <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "#0b1220", color: "#e2e8f0", fontFamily: "Pretendard, sans-serif", textAlign: "center", gap: 12 }}>
+          <h1>일산 가자 24시 스크린 골프</h1>
+          <p>전광판 서버에 연결할 수 없습니다.</p>
+          <p>저장된 정상 화면이 없어 순위를 표시하지 못했습니다.</p>
+          <p>연결이 복구되면 자동으로 다시 시도합니다.</p>
+        </div>
+      </>
+    )
+  }
+
+  const qrUnavailable = activeMode === "club_qr" && clubRuntime.qrRefreshFailed && !clubRuntime.pairingRequired
+  if (activeMode === "club_qr" && !qrUnavailable) {
     if (clubRuntime.pairingRequired) {
       return (
-        <ClubQrPairingScreen
-          pairingCode={clubRuntime.pairingCode}
-          label={clubRuntime.pairingLabel}
-          status={clubRuntime.pairingStatus}
-          error={clubRuntime.pairingError}
-        />
+        <>
+          <RegisterDisplayWorker />
+          <ClubQrPairingScreen
+            pairingCode={clubRuntime.pairingCode}
+            label={clubRuntime.pairingLabel}
+            status={clubRuntime.pairingStatus}
+            error={clubRuntime.pairingError}
+          />
+        </>
       )
     }
     return (
-      <ClubQrDisplay
-        qr={clubRuntime.qr}
-        stale={clubRuntime.stale}
-        now={now}
-        refreshFailed={clubRuntime.qrRefreshFailed}
-      />
+      <>
+        <RegisterDisplayWorker />
+        <ClubQrDisplay
+          qr={clubRuntime.qr}
+          stale={clubRuntime.stale}
+          now={now}
+          refreshFailed={clubRuntime.qrRefreshFailed}
+        />
+      </>
     )
   }
 
   if (activeMode === "club_ranking") {
     return (
       <>
+        <RegisterDisplayWorker />
         <ClubRankingDisplay
           ranking={clubRuntime.ranking}
           stale={clubRuntime.stale}
@@ -243,6 +320,7 @@ export default function StoreDisplayClient({
   if (activeMode === "club_rewards") {
     return (
       <>
+        <RegisterDisplayWorker />
         <ClubRewardsDisplay
           rewards={clubRuntime.rewards}
           stale={clubRuntime.stale}
@@ -290,7 +368,15 @@ export default function StoreDisplayClient({
   }
 
   if (activeState.mode === "media_full" && "media" in activeState) {
-    return <MediaFullDisplay media={activeState.media} />
+    return (
+      <>
+        <RegisterDisplayWorker />
+        <MediaFullDisplay
+          media={activeState.media}
+          onFatalError={() => setDisplayState({ success: true, mode: "ranking" })}
+        />
+      </>
+    )
   }
 
   if (
@@ -324,6 +410,8 @@ export default function StoreDisplayClient({
     : "이번달 전체 순위"
 
   return (
+    <>
+    <RegisterDisplayWorker />
     <div
       style={{
         width: "100vw",
@@ -440,8 +528,16 @@ export default function StoreDisplayClient({
           flexShrink: 0,
         }}
       >
-        {currentTop5Label}{currentMonth?.stale && " · 갱신 지연"}
+        {currentTop5Label}{(currentMonth?.stale || offline) && " · 갱신 지연"}
       </div>
+      {(offline || currentMonth?.stale) && (
+        <div style={{ color: "#fbbf24", fontSize: 18, marginBottom: 8 }}>
+          갱신 지연
+          {readCachedUpdatedAt("current-month")
+            ? ` · 마지막 정상 갱신 ${new Date(readCachedUpdatedAt("current-month")!).toLocaleString("ko-KR")}`
+            : ""}
+        </div>
+      )}
 
       {currentTop5.length === 0 ? (
         <div
@@ -454,7 +550,7 @@ export default function StoreDisplayClient({
             fontSize: "22px",
           }}
         >
-          이번 달 순위 집계 대기 중 · 자동 갱신
+          {currentMonthEmptyMessage(currentMonth)}
         </div>
       ) : (
         <>
@@ -612,5 +708,6 @@ export default function StoreDisplayClient({
         🔥 지금 플레이하면 순위가 올라갑니다
       </div>
     </div>
+    </>
   )
 }

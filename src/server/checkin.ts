@@ -42,6 +42,16 @@ export async function qrUrlById(id: string): Promise<string | null> {
   return checkInUrl(token);
 }
 
+export async function qrDownloadIssue(id: string): Promise<string | null> {
+  const row = await prisma.qrCode.findUnique({ where: { id } });
+  if (!row) return "QR을 찾을 수 없습니다.";
+  if (!unseal(row.tokenSeal)) {
+    return "고정 QR 주소를 복호화하지 못했습니다. AUTH_SECRET이 발급 당시와 같은지 확인해 주세요.";
+  }
+  if (!appUrl()) return "APP_URL이 없어 체크인 주소를 만들 수 없습니다.";
+  return null;
+}
+
 export async function findActiveQr(token: string) {
   if (!token) return null;
   const row = await prisma.qrCode.findUnique({ where: { tokenHash: sha256(token) } });

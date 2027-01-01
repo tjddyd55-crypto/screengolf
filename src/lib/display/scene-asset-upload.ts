@@ -1,13 +1,14 @@
 import {
   MAX_DISPLAY_FILE_SIZE,
+  MAX_DISPLAY_VIDEO_SIZE,
   type AssetLayoutType,
 } from "@/lib/admin/constants"
 
 export const SCENE_ASSET_ACCEPT =
-  ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+  ".jpg,.jpeg,.png,.webp,.pdf,.mp4,image/jpeg,image/png,image/webp,application/pdf,video/mp4"
 
 export const SCENE_ASSET_ACCEPT_HINT =
-  "JPG, JPEG, PNG, WebP, PDF · 최대 20MB"
+  "JPG, JPEG, PNG, WebP, PDF · 최대 20MB · MP4 · 최대 200MB"
 
 const ALLOWED_EXTENSIONS = new Set([
   "jpg",
@@ -15,6 +16,7 @@ const ALLOWED_EXTENSIONS = new Set([
   "png",
   "webp",
   "pdf",
+  "mp4",
 ])
 
 export type ClientUploadValidation =
@@ -37,10 +39,16 @@ export function validateClientUploadFile(
   if (file.size <= 0) {
     return { ok: false, error: "파일 내용을 읽을 수 없습니다." }
   }
-  if (file.size > MAX_DISPLAY_FILE_SIZE) {
-    return { ok: false, error: "파일 크기는 20MB 이하여야 합니다." }
-  }
   const extension = getUploadFileExtension(file.name)
+  const maxSize = extension === "mp4" ? MAX_DISPLAY_VIDEO_SIZE : MAX_DISPLAY_FILE_SIZE
+  if (file.size > maxSize) {
+    return {
+      ok: false,
+      error: extension === "mp4"
+        ? "동영상 크기는 200MB 이하여야 합니다."
+        : "파일 크기는 20MB 이하여야 합니다.",
+    }
+  }
   if (!ALLOWED_EXTENSIONS.has(extension)) {
     return { ok: false, error: "지원하지 않는 파일 형식입니다." }
   }
@@ -64,7 +72,7 @@ export type UploadedDisplayAsset = {
   title: string
   file_url: string
   fileUrl?: string
-  file_type: "image" | "pdf"
+  file_type: "image" | "pdf" | "video"
   mime_type: string
   original_name?: string
   originalName?: string

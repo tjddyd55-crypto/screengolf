@@ -11,7 +11,7 @@ export type DisplayMediaPayload = {
   title?: string
   originalName?: string
   fileUrl: string
-  fileType: "image" | "pdf"
+  fileType: "image" | "pdf" | "video"
   mimeType: string
   fileMissing?: boolean
 }
@@ -46,7 +46,7 @@ export type DisplayStatePayload =
       hasRenderableContent: false
       scene?: null
     }
-  | ({ mode: "ranking"; scene?: DisplaySceneRef } & BroadcastMeta)
+  | ({ mode: "ranking"; scene?: DisplaySceneRef; fallbackReason?: string } & BroadcastMeta)
   | ({
       mode: "notice"
       scene?: DisplaySceneRef

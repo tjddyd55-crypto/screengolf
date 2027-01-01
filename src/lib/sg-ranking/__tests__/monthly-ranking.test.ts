@@ -33,10 +33,18 @@ describe("golf display continuity", () => {
     expect(readBoard("current-month", payload, jan)).toBeNull()
   })
 
-  it("rejects empty, failed and malformed responses", () => {
-    for (const patch of [{ data: [] }, { success: false }, { data: [null] }, { data: "bad" }]) {
+  it("accepts a successful empty current-month board and rejects failed payloads", () => {
+    const empty = readBoard("current-month", { ...payload, data: [], status: "empty" }, dec)
+    expect(empty?.data).toEqual([])
+    expect(empty?.status).toBe("empty")
+    for (const patch of [{ success: false }, { data: [null] }, { data: "bad" }]) {
       expect(readBoard("current-month", { ...payload, ...patch }, dec)).toBeNull()
     }
+  })
+
+  it("does not reuse previous-month ranking after the calendar month changes", () => {
+    const board = readBoard("current-month", payload, dec)
+    expect(keepSameMonth(board, "current-month", jan)).toBeNull()
   })
 })
 
@@ -197,6 +205,8 @@ describe("past-month scrape policy", () => {
 describe("data-paths", () => {
   it("DATA_DIR 환경변수를 우선 사용한다", () => {
     const original = process.env.DATA_DIR
+    const originalDb = process.env.STORE_DB_PATH
+    delete process.env.STORE_DB_PATH
     process.env.DATA_DIR = "D:/tmp/gaja-data-test"
 
     expect(getDataDir()).toBe(path.resolve("D:/tmp/gaja-data-test"))
@@ -209,6 +219,11 @@ describe("data-paths", () => {
       delete process.env.DATA_DIR
     } else {
       process.env.DATA_DIR = original
+    }
+    if (originalDb === undefined) {
+      delete process.env.STORE_DB_PATH
+    } else {
+      process.env.STORE_DB_PATH = originalDb
     }
   })
 })

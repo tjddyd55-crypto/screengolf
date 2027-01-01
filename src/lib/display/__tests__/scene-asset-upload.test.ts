@@ -38,6 +38,7 @@ describe("scene-asset-upload helpers", () => {
     expect(SCENE_ASSET_ACCEPT).toContain(".png")
     expect(SCENE_ASSET_ACCEPT).toContain(".webp")
     expect(SCENE_ASSET_ACCEPT).toContain(".pdf")
+    expect(SCENE_ASSET_ACCEPT).toContain(".mp4")
   })
 
   it("rejects oversize files client-side", () => {

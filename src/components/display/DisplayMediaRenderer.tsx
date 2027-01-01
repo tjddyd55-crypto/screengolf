@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 type DisplayMediaRendererProps = {
   fileUrl: string
-  fileType: "image" | "pdf"
+  fileType: "image" | "pdf" | "video"
   mimeType: string
   variant: "full" | "split"
   title?: string
@@ -22,6 +22,17 @@ export default function DisplayMediaRenderer({
   onLoadStateChange,
 }: DisplayMediaRendererProps) {
   const [loadError, setLoadError] = useState(false)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    return () => {
+      const video = videoRef.current
+      if (!video) return
+      video.pause()
+      video.removeAttribute("src")
+      video.load()
+    }
+  }, [fileUrl])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve legacy display and store synchronization timing.
@@ -72,6 +83,33 @@ export default function DisplayMediaRenderer({
           </a>
         ) : null}
       </div>
+    )
+  }
+
+  if (fileType === "video" || mimeType === "video/mp4") {
+    return (
+      <video
+        key={fileUrl}
+        ref={(node) => {
+          videoRef.current = node
+          if (node) node.muted = true
+        }}
+        src={fileUrl}
+        muted
+        autoPlay
+        loop
+        playsInline
+        controls={adminMode}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          display: "block",
+          background: "#000",
+        }}
+        onLoadedData={markLoaded}
+        onError={markError}
+      />
     )
   }
 

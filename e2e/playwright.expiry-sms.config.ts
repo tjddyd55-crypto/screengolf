@@ -21,6 +21,8 @@ export default defineConfig({
       DATA_DIR: process.env.E2E_DATA_DIR ?? "./data/e2e-expiry-sms",
       STORE_SMS_ENABLED: "false",
       STORE_SMS_DRY_RUN: "true",
+      ENABLE_STORE_DISPATCH: "0",
+      STORE_ADMIN_IDS: process.env.STORE_ADMIN_IDS ?? "",
     },
   },
   projects: [

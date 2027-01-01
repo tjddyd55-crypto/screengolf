@@ -1,12 +1,12 @@
 import path from "node:path"
 
-export type DetectedKind = "jpeg" | "png" | "webp" | "pdf"
+export type DetectedKind = "jpeg" | "png" | "webp" | "pdf" | "mp4"
 
 export type DetectedFileKind = {
   kind: DetectedKind
-  mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf"
-  extension: "jpg" | "png" | "webp" | "pdf"
-  fileType: "image" | "pdf"
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "video/mp4"
+  extension: "jpg" | "png" | "webp" | "pdf" | "mp4"
+  fileType: "image" | "pdf" | "video"
 }
 
 const KIND_BY_EXTENSION: Record<string, DetectedKind> = {
@@ -15,6 +15,7 @@ const KIND_BY_EXTENSION: Record<string, DetectedKind> = {
   ".png": "png",
   ".webp": "webp",
   ".pdf": "pdf",
+  ".mp4": "mp4",
 }
 
 const MIME_BY_KIND: Record<DetectedKind, DetectedFileKind["mimeType"]> = {
@@ -22,6 +23,7 @@ const MIME_BY_KIND: Record<DetectedKind, DetectedFileKind["mimeType"]> = {
   png: "image/png",
   webp: "image/webp",
   pdf: "application/pdf",
+  mp4: "video/mp4",
 }
 
 const EXTENSION_BY_KIND: Record<DetectedKind, DetectedFileKind["extension"]> = {
@@ -29,6 +31,7 @@ const EXTENSION_BY_KIND: Record<DetectedKind, DetectedFileKind["extension"]> = {
   png: "png",
   webp: "webp",
   pdf: "pdf",
+  mp4: "mp4",
 }
 
 const FILE_TYPE_BY_KIND: Record<DetectedKind, DetectedFileKind["fileType"]> = {
@@ -36,6 +39,7 @@ const FILE_TYPE_BY_KIND: Record<DetectedKind, DetectedFileKind["fileType"]> = {
   png: "image",
   webp: "image",
   pdf: "pdf",
+  mp4: "video",
 }
 
 export function getNormalizedExtension(filename: string): string {
@@ -95,6 +99,13 @@ export function detectFileSignature(buffer: Buffer): DetectedFileKind | null {
     }
   }
 
+  if (buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp") {
+    const brand = buffer.toString("ascii", 8, 12)
+    if (["isom", "iso2", "mp41", "mp42", "avc1", "M4V ", "MSNV"].includes(brand) || brand.startsWith("mp4")) {
+      return toDetected("mp4")
+    }
+  }
+
   return null
 }
 
@@ -124,6 +135,8 @@ function browserMimeMatchesKind(
       return (
         normalized === "application/pdf" || normalized === "application/x-pdf"
       )
+    case "mp4":
+      return normalized === "video/mp4" || normalized === "application/mp4"
     default:
       return false
   }
@@ -152,7 +165,7 @@ export function validateUploadBuffer(
   if (!extensionKind) {
     return {
       ok: false,
-      error: "JPG, PNG, WebP, PDF 파일만 업로드할 수 있습니다.",
+      error: "JPG, PNG, WebP, PDF, MP4 파일만 업로드할 수 있습니다.",
       reason: `unsupported-extension:${extension || "(none)"}`,
     }
   }

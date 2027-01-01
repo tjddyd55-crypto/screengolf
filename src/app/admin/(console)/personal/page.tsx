@@ -39,6 +39,7 @@ export default async function Personal({searchParams}:{searchParams:Promise<{pag
         </div>
         <label className="flex items-center"><input type="checkbox" name="monthly"/>매월 새로 집계</label>
         <label className="flex items-center"><input type="checkbox" name="recurring"/>기준 횟수마다 반복 지급</label>
+        <p>새 상품은 사용 중지 상태로 등록됩니다. 등록 후 다시 사용을 눌러야 지급이 시작됩니다.</p>
         <SubmitButton>상품 등록</SubmitButton>
       </ActionForm>
     </details>

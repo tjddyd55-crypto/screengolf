@@ -415,9 +415,10 @@ export function useClubDisplayRuntime(input: {
     }
     start(() => void sendHeartbeat(), HEARTBEAT_MS)
 
+    const generationRef = generation
     return () => {
       cancelled = true
-      generation.current++
+      generationRef.current++
       busy.current = false
       timers.forEach((id) => window.clearInterval(id))
       if (overlayTimerRef.current != null) {

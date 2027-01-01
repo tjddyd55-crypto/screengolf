@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
+import { enableDailyBenefitsForTest } from "./benefit-settings";
 
 for (const line of readFileSync(".env", "utf8").split("\n")) {
   const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
@@ -34,8 +35,9 @@ async function signup(page: Page, phone: string, name: string, invite?: string) 
 async function logout(page: Page) { await page.goto("/mypage"); await page.getByRole("button", { name: "로그아웃", exact: true }).click(); await expect(page).toHaveURL(/\/$/); }
 
 test("관리자 직접 등록·수정·검색·회장·초대와 인증 회원 5명 혜택 활성화·비활성화가 기록을 보존한다", async ({ page, browser }) => {
-  const username = process.env.ADMIN_CLUBS_E2E_USERNAME;
-  const password = process.env.ADMIN_CLUBS_E2E_PASSWORD;
+  await enableDailyBenefitsForTest(prisma);
+  const username = process.env.ADMIN_CLUBS_E2E_USERNAME ?? "demoadmin";
+  const password = process.env.ADMIN_CLUBS_E2E_PASSWORD ?? "DemoAdmin1234";
   if (!username || !password) throw Error("로컬 E2E 관리자 자격 증명을 환경변수로 준비하세요. 실제 운영 비밀번호는 사용하지 마세요.");
   const denied = await page.request.post("/api/admin/clubs", { data: { name: "비허용등록", representativeName: "일반회원" } });
   expect(denied.status()).toBe(401);

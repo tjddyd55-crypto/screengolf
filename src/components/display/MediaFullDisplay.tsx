@@ -1,13 +1,38 @@
 "use client"
 
+import { useState } from "react"
 import DisplayMediaRenderer from "./DisplayMediaRenderer"
 import type { DisplayMediaPayload } from "@/lib/display/types"
 
 type MediaFullDisplayProps = {
   media: DisplayMediaPayload
+  onFatalError?: () => void
 }
 
-export default function MediaFullDisplay({ media }: MediaFullDisplayProps) {
+export default function MediaFullDisplay({ media, onFatalError }: MediaFullDisplayProps) {
+  const [failed, setFailed] = useState(false)
+
+  if (failed || media.fileMissing) {
+    return (
+      <div
+        style={{
+          width: "100vw",
+          height: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#0b1220",
+          color: "#e2e8f0",
+          fontSize: 28,
+          textAlign: "center",
+          padding: 24,
+        }}
+      >
+        일산 가자 24시 스크린 골프 · 미디어를 표시할 수 없어 순위 화면으로 전환합니다.
+      </div>
+    )
+  }
+
   return (
     <div
       style={{
@@ -31,6 +56,13 @@ export default function MediaFullDisplay({ media }: MediaFullDisplayProps) {
           fileType={media.fileType}
           mimeType={media.mimeType}
           variant="full"
+          title={media.title}
+          onLoadStateChange={(state) => {
+            if (state === "error") {
+              setFailed(true)
+              onFatalError?.()
+            }
+          }}
         />
       </div>
     </div>

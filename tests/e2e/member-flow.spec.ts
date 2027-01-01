@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
+import { enableDailyBenefitsForTest } from "./benefit-settings";
 
 function loadEnvFile(): void {
   const text = readFileSync(".env", "utf8");
@@ -66,6 +67,7 @@ async function loginAdmin(page: Page): Promise<void> {
 }
 
 test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작한다", async ({ page }) => {
+  await enableDailyBenefitsForTest(prisma);
   await resetSms();
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);

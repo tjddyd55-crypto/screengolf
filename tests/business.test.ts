@@ -381,7 +381,7 @@ it("credits one personal reward for simultaneous general member check-ins with d
   const member = await user("01055554444", "General");
   await openQr();
   const rule = await prisma.memberRewardRule.create({
-    data: { name: "Coupon", quantity: 1, unit: "ticket", target: 1, monthly: false, recurring: true },
+    data: { name: "Coupon", quantity: 1, unit: "ticket", target: 1, monthly: false, recurring: true, active: true },
   });
   try {
     const attempts = await Promise.all([1, 2].map(() => performCheckIn({ userId: member.id, qrToken: "qr-token" })));

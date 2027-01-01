@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import {
   MAX_DISPLAY_FILE_SIZE,
+  MAX_DISPLAY_VIDEO_SIZE,
   type AssetLayoutType,
 } from "@/lib/admin/constants"
 import {
@@ -110,9 +111,16 @@ export async function POST(request: Request) {
       )
     }
 
-    if (file.size > MAX_DISPLAY_FILE_SIZE) {
+    const isVideo = file.name.toLowerCase().endsWith(".mp4") || file.type === "video/mp4"
+    const maxSize = isVideo ? MAX_DISPLAY_VIDEO_SIZE : MAX_DISPLAY_FILE_SIZE
+    if (file.size > maxSize) {
       return NextResponse.json(
-        { success: false, error: "파일 크기는 20MB 이하여야 합니다." },
+        {
+          success: false,
+          error: isVideo
+            ? "동영상 크기는 200MB 이하여야 합니다."
+            : "파일 크기는 20MB 이하여야 합니다.",
+        },
         { status: 400 },
       )
     }

@@ -558,6 +558,73 @@ function initializeSchema(database: Database.Database): void {
 
   // 동호회 전광판 모드·순환·장비 상태 테이블 (추가형, 기존 송출 상태 유지)
   migrateClubDisplayIntegrationIfNeeded(database)
+  migrateDisplayVideoSupportIfNeeded(database)
+}
+
+function tableSqlContainsVideo(database: Database.Database): boolean {
+  const row = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'display_assets'")
+    .get() as { sql: string } | undefined
+  return Boolean(row?.sql?.includes("'video'"))
+}
+
+function migrateDisplayVideoSupportIfNeeded(database: Database.Database): void {
+  const columns = database
+    .prepare("PRAGMA table_info(display_scenes)")
+    .all() as Array<{ name: string }>
+  const names = new Set(columns.map((column) => column.name))
+  if (!names.has("playback_duration_sec")) {
+    database.exec("ALTER TABLE display_scenes ADD COLUMN playback_duration_sec INTEGER")
+  }
+  if (!names.has("advance_on_end")) {
+    database.exec("ALTER TABLE display_scenes ADD COLUMN advance_on_end INTEGER NOT NULL DEFAULT 0")
+  }
+  if (!names.has("video_loop")) {
+    database.exec("ALTER TABLE display_scenes ADD COLUMN video_loop INTEGER NOT NULL DEFAULT 1")
+  }
+  if (tableSqlContainsVideo(database)) return
+
+  const assetColumns = database
+    .prepare("PRAGMA table_info(display_assets)")
+    .all() as Array<{ name: string }>
+  const assetNames = new Set(assetColumns.map((column) => column.name))
+  if (!assetNames.has("stored_name")) {
+    database.exec("ALTER TABLE display_assets ADD COLUMN stored_name TEXT")
+  }
+  if (!assetNames.has("size_bytes")) {
+    database.exec("ALTER TABLE display_assets ADD COLUMN size_bytes INTEGER")
+  }
+
+  const foreignKeys = database.pragma("foreign_keys", { simple: true }) as number
+  database.pragma("foreign_keys = OFF")
+  try {
+    database.exec(`
+      CREATE TABLE display_assets_video (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        file_url TEXT NOT NULL,
+        file_type TEXT NOT NULL CHECK (file_type IN ('image', 'pdf', 'video')),
+        original_name TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        layout_type TEXT NOT NULL CHECK (layout_type IN ('full', 'split_left', 'split_right')),
+        stored_name TEXT,
+        size_bytes INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO display_assets_video (
+        id, title, file_url, file_type, original_name, mime_type, layout_type,
+        stored_name, size_bytes, created_at, updated_at
+      )
+      SELECT id, title, file_url, file_type, original_name, mime_type, layout_type,
+             stored_name, size_bytes, created_at, updated_at
+      FROM display_assets;
+      DROP TABLE display_assets;
+      ALTER TABLE display_assets_video RENAME TO display_assets;
+    `)
+  } finally {
+    database.pragma(`foreign_keys = ${foreignKeys ? "ON" : "OFF"}`)
+  }
 }
 
 const DISPLAY_MODE_CHECK_SQL =

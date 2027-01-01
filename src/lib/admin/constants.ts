@@ -40,7 +40,7 @@ export function isSelfContainedDisplayMode(mode: DisplayMode): boolean {
 export const ASSET_LAYOUT_TYPES = ["full", "split_left", "split_right"] as const
 export type AssetLayoutType = (typeof ASSET_LAYOUT_TYPES)[number]
 
-export const ASSET_FILE_TYPES = ["image", "pdf"] as const
+export const ASSET_FILE_TYPES = ["image", "pdf", "video"] as const
 export type AssetFileType = (typeof ASSET_FILE_TYPES)[number]
 
 export const ALLOWED_DISPLAY_MIMES = [
@@ -48,9 +48,11 @@ export const ALLOWED_DISPLAY_MIMES = [
   "image/jpeg",
   "image/webp",
   "application/pdf",
+  "video/mp4",
 ] as const
 
 export const MAX_DISPLAY_FILE_SIZE = 20 * 1024 * 1024
+export const MAX_DISPLAY_VIDEO_SIZE = 200 * 1024 * 1024
 
 export const NOTICE_THEMES = [
   "default",

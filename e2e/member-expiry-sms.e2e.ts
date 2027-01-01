@@ -22,18 +22,30 @@ function kstDatePlusDays(days: number): string {
   return new Date(utc).toISOString().slice(0, 10)
 }
 
+async function loginAdmin(page: import("@playwright/test").Page) {
+  await page.goto("/admin/login")
+  await page.locator('[name=username]').fill(process.env.EXPIRY_E2E_USERNAME ?? "demoadmin")
+  await page.locator('[name=password]').fill(process.env.EXPIRY_E2E_PASSWORD ?? "DemoAdmin1234")
+  await page.getByRole("button", { name: "로그인", exact: true }).click()
+  await page.waitForURL("**/admin")
+}
+
 async function seed(request: {
+  get: (url: string) => Promise<{ json: () => Promise<unknown> }>
   post: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
   put: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
 }) {
-  const plans = await fetch("http://127.0.0.1:3010/api/admin/plan-types?activeOnly=true")
+  const plans = await request.get("/api/admin/plan-types?activeOnly=true")
   const planJson = (await plans.json()) as { data: Array<{ id: number; code: string }> }
   const morning = planJson.data.find((plan) => plan.code === "morning_flat")
   const night = planJson.data.find((plan) => plan.code === "night_flat")
   if (!morning || !night) throw new Error("plan types missing")
   const expiryInThreeDays = kstDatePlusDays(3)
 
-  await request.post("/api/admin/members", {
+  const existing = await request.get("/api/admin/members")
+  const existingJson = (await existing.json()) as { data?: Array<{ phone?: string }> }
+  const phones = new Set((existingJson.data ?? []).map((row) => row.phone))
+  if (!phones.has("01011112222")) await request.post("/api/admin/members", {
     data: {
       name: "김오전",
       nickname: "오전왕",
@@ -43,7 +55,7 @@ async function seed(request: {
       is_active: true,
     },
   })
-  await request.post("/api/admin/members", {
+  if (!phones.has("01033334444")) await request.post("/api/admin/members", {
     data: {
       name: "이야간",
       nickname: "야간왕",
@@ -53,7 +65,7 @@ async function seed(request: {
       is_active: true,
     },
   })
-  await request.post("/api/admin/members", {
+  if (!phones.has("01055556666")) await request.post("/api/admin/members", {
     data: {
       name: "박제외",
       phone: "01055556666",
@@ -80,7 +92,9 @@ async function seed(request: {
 }
 
 function seedHistoryRows() {
-  const dbPath = path.join(process.cwd(), "data/e2e-expiry-sms/store.db")
+  const dataDir = process.env.E2E_DATA_DIR ?? process.env.DATA_DIR ?? path.join(process.cwd(), "data/e2e-expiry-sms")
+  fs.mkdirSync(dataDir, { recursive: true })
+  const dbPath = path.join(dataDir, "store.db")
   const db = new Database(dbPath)
   const insertSend = db.prepare(
     `INSERT INTO member_expiry_sms_sends (
@@ -198,13 +212,14 @@ function seedHistoryRows() {
 }
 
 
-test("admin expiry sms screens render and stay usable", async ({ page, request }) => {
+test("admin expiry sms screens render and stay usable", async ({ page }) => {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true })
-  await seed(request)
+  await loginAdmin(page)
+  await seed(page.request)
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/admin/members", { waitUntil: "domcontentloaded" })
-  await expect(page.getByRole("heading", { name: "회원관리" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "정액회원" })).toBeVisible()
   await expect(page.getByRole("link", { name: "만기 자동문자 설정" })).toBeVisible()
   await expect(page.getByRole("columnheader", { name: "자동문자" })).toBeVisible()
   await page.screenshot({
@@ -249,7 +264,7 @@ test("admin expiry sms screens render and stay usable", async ({ page, request }
   })
   await expect(page.getByRole("heading", { name: "발송 예정" })).toBeVisible()
   await expect(page.getByText("다음 스케줄러")).toBeVisible()
-  await expect(page.getByRole("cell", { name: "김오전", exact: true })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "김오전", exact: true }).first()).toBeVisible()
   await expect(page.getByRole("button", { name: /오늘/ })).toBeVisible()
   await expect(page.getByRole("button", { name: /내일/ })).toBeVisible()
   await expect(page.getByRole("button", { name: /향후 7일/ })).toBeVisible()
@@ -309,6 +324,7 @@ test("admin expiry sms screens render and stay usable", async ({ page, request }
 })
 
 test("existing display pages still render", async ({ page }) => {
+  await loginAdmin(page)
   await page.goto("/store/monthly-ranking-display")
   await expect(page.locator("body")).toBeVisible()
   await page.goto("/store/monthly-ranking-display-2")

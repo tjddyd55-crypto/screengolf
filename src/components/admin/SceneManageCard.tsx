@@ -18,7 +18,7 @@ export type SceneCardAsset = {
   title: string
   file_url: string
   fileUrl?: string
-  file_type: "image" | "pdf"
+  file_type: "image" | "pdf" | "video"
   mime_type: string
   original_name?: string
   originalName?: string

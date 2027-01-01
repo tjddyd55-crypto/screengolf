@@ -10,12 +10,14 @@ export function PricingSheet() {
   return (
     <div data-testid="pricing-image">
       <button type="button" onClick={() => setOpen(true)} className="block w-full rounded-2xl text-left" aria-label="이용 요금표 크게 보기">
+        {/* eslint-disable-next-line @next/next/no-img-element -- Static store pricing sheet must keep native zoom sizing. */}
         <img src="/images/pricing-2026.jpg" alt={ALT} className="mx-auto h-auto w-full max-w-3xl rounded-2xl border border-line" />
       </button>
       <p className="ui-note">표를 누르면 크게 볼 수 있습니다.</p>
       {open ? (
         <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-ink/80 p-4" role="dialog" aria-modal="true" aria-label="이용 요금표">
           <div className="min-h-0 flex-1 overflow-auto" data-testid="pricing-zoom">
+            {/* eslint-disable-next-line @next/next/no-img-element -- Zoomed pricing sheet is measured at a fixed 1600px width. */}
             <img src="/images/pricing-2026.jpg" alt={ALT} width={ZOOM_WIDTH} data-testid="pricing-zoom-image" className="h-auto max-w-none" style={{ width: ZOOM_WIDTH }} />
           </div>
           <p className="mt-2 text-center text-sm leading-6 text-white">표를 밀어 글자를 확인하세요.</p>
