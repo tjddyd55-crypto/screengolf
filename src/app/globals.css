@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pine: #143d32;
+  --color-pine-2: #1f5c49;
+  --color-sand: #f4f1ec;
+  --color-ink: #1c1917;
+  --color-muted: #6f675f;
+  --color-line: #e6e0d6;
+  --color-danger: #8f2d2d;
+  --color-brass: #8c6a3d;
+  --font-sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+html,
+body {
+  background: var(--color-sand);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+body {
+  min-height: 100vh;
+}
+
+body:not(.store-screen) :where(button,input,select,textarea) {
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+
+body:not(.store-screen) input[type="checkbox"] {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-pine);
+  outline-offset: 2px;
+}
+
+/* 화면 간격. 제목-본문 12px, 라벨-입력 8px, 입력 사이 16px, 버튼-설명 8px, 카드 안 20px, 카드 사이 16px, 옆 여백 20px. */
+.ui-page {
+  margin-inline: auto;
+  display: flex;
+  width: 100%;
+  max-width: 32rem;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2rem 1.25rem 7rem;
+}
+
+.ui-card {
+  color: var(--color-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 1.5rem;
+  background: #fff;
+  padding: 1.25rem;
+}
+
+.ui-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ui-lead {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.75;
+  color: var(--color-muted);
+}
+
+.ui-note {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.75;
+  color: var(--color-muted);
+}
+
+.ui-card :where(label:not(.flex), .ui-control) { display:block; min-width:0; }
+.ui-card :where(input:not([type=checkbox],[type=radio],[type=hidden]), select, textarea) { width:100%; min-height:44px; padding-inline:12px; border:1px solid var(--color-line); border-radius:12px; }
+.ui-control {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-control:focus {
+  border-color: var(--color-pine);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-pine) 18%, transparent);
+}
+
+select.ui-control {
+  height: 3rem;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+select.ui-control option {
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}

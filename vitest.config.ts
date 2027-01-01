@@ -3,12 +3,12 @@ import path from "node:path"
 
 export default defineConfig({
   test: {
-    environment: "node",
+    environment: "node", include: ["src/lib/**/*.test.{ts,tsx}"],
     exclude: ["e2e/**", "node_modules/**"],
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "."),
+      "@": path.resolve(__dirname, "src"),
     },
   },
 })

@@ -13,16 +13,17 @@ export default defineConfig({
   webServer: {
     command: "npx next start --port 3010",
     cwd: "..",
-    url: "http://127.0.0.1:3010/admin/login",
+    url: "http://127.0.0.1:3010/admin/members",
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
       ...process.env,
       DATA_DIR: process.env.E2E_DATA_DIR ?? "./data/e2e-expiry-sms",
+      STORE_DB_PATH: `${process.env.E2E_DATA_DIR ?? "./data/e2e-expiry-sms"}/store.db`,
       STORE_SMS_ENABLED: "false",
       STORE_SMS_DRY_RUN: "true",
-      ADMIN_PASSWORD: "e2e-admin-password",
-      ADMIN_SESSION_SECRET: "e2e-admin-session-secret",
+      ENABLE_STORE_DISPATCH: "0",
+      STORE_ADMIN_IDS: process.env.STORE_ADMIN_IDS ?? "",
     },
   },
   projects: [
