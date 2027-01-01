@@ -11,11 +11,12 @@ export function sections(store:boolean):Section[] {
   ]
   if (store) list.push(
     {area:"매장 관리", title:"전광판", items:[
-      ["display-units","송출 관리"],["display-scenes/display-1","1번 화면 설정"],
+      ["display-units","전광판 전체 보기·송출 관리"],["displays","전광판 연결 기록"],["display-scenes/display-1","1번 화면 설정"],
       ["display-rotation/display-1","1번 자동 순환"],["display-scenes/display-2","2번 화면 설정"],
       ["display-rotation/display-2","2번 자동 순환"],["display-devices","장비 승인 및 상태"],
-      ["notices","매장 공지"],["ranking-history","월별 골프 순위"]
+      ["notices","전광판 공지"],["ranking-history","월별 골프 순위"]
     ]},
+    {area:"매장 관리", parent:"회원 관리", title:"앱 회원", items:[["app-members","전체 앱 회원"]]},
     {area:"매장 관리", parent:"회원 관리", title:"정액회원", items:[
       ["members","정액회원 목록"],["plan-types","요금제"],
       ["members/expiry-sms","만기 자동문자 설정"],["members/expiry-sms/planned","발송 예정"],
@@ -28,23 +29,26 @@ export function sections(store:boolean):Section[] {
   )
   list.push(
     {area:"동호회 관리", title:"동호회 및 회원", items:[
-      ["clubs","동호회 신청·승인 및 목록"],["clubs/new","동호회 직접 등록"],["app-members","앱 회원 (일반·동호회)"]
+      ["clubs","신청·승인 및 회원 관리"],["clubs/new","동호회 직접 등록"]
     ]},
     {area:"동호회 관리", title:"QR 및 체크인", items:[
-      ["qr","QR 관리"],["checkins","체크인 내역"],["displays","전광판 연결 기록"]
+      ["qr","QR 관리"],["checkins","체크인 내역"]
     ]},
     {area:"동호회 관리", title:"체크인 실적", items:[
       ["performance","동호회 실적"],["stats","체크인 통계 및 CSV"]
     ]},
-    {area:"동호회 관리", title:"체크인 기준 상품 지급", items:[
-      ["rewards","동호회 상품 설정·지급"],["personal","개인 상품 설정·지급"],
+    {area:"동호회 관리", title:"동호회 혜택", items:[
+      ["rewards","동호회 리워드"],["personal","회원별 개인 리워드"],
       ["benefits","무료 혜택"],["inventory","음료·과자 재고"]
     ]},
-    {area:"동호회 관리", title:"공지 및 대회", items:[
-      ["announcements","회원 공지"],["tournaments","동호회 대회"]
+    {area:"동호회 관리", title:"회원 앱 관리", items:[
+      ["announcements","앱 공지사항"],["tournaments","대회·순위 관리"]
     ]},
     {area:"관리 설정", title:"서비스 및 기록", items:[["settings","서비스 설정"],["audit","감사 로그"]]}
   )
+  if (!store) list.push({area:"관리 설정", title:"회원 및 연결 기록", items:[
+    ["app-members","앱 회원"],["displays","전광판 연결 기록"]
+  ]})
   return list
 }
 export const adminPath = (key:string) => key ? "/admin/"+key : "/admin"

@@ -136,10 +136,7 @@ export async function performCheckIn(input: {
       return fail("CLUB_INACTIVE", "운영 중이 아닌 동호회는 체크인과 무료 혜택을 사용할 수 없습니다.");
     }
   } else {
-    const affiliations = await prisma.clubMember.count({ where: { userId: input.userId, status: "ACTIVE" } });
-    if (affiliations > 0) {
-      return fail("CLUB", "운영 중인 동호회를 선택해야 체크인할 수 있습니다. 정지·접수 대기 동호회는 체크인할 수 없습니다.");
-    }
+    return fail("CLUB", "운영 중인 동호회에 가입하고 소속 동호회를 선택해 주세요.");
   }
   const settings = await getSettings();
   const kstDate = kstDateString();

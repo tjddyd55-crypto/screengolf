@@ -53,6 +53,7 @@ export default async function DashboardPage() {
     clubId ? prisma.clubEvent.findFirst({ where: { clubId, startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" } }) : Promise.resolve(null),
     rankingForMonth(month),
   ]);
+  const canCheckIn = activeClubs.some(item => item.club.status === "ACTIVE");
   const clubCards = await Promise.all(activeClubs.map(async (item) => {
     const summary = await clubRewardSummary(item.clubId, month);
     const rank = ranking.find((row) => row.id === item.clubId)?.rank ?? null;
@@ -75,7 +76,7 @@ export default async function DashboardPage() {
       </div>
       <Scan/>
       {pass && <section className="ui-card">{pass.name} · 만기 {pass.expires??"미등록"}</section>}
-      <section className="ui-card space-y-3">
+      {(canCheckIn || grants.length > 0) && <section className="ui-card space-y-3">
         <h2 className="text-xl font-bold">개인 누적 체크인 {total}회</h2>
         {rules.map(rule=>{
           const count=rule.monthly?myCheckins:total;
@@ -87,10 +88,10 @@ export default async function DashboardPage() {
         <details><summary className="min-h-12">내 상품 · 지급 대기 {grants.filter(g=>!g.paidAt).length}건</summary>
           {grants.map(g=><p key={g.id}>{g.rule.name} {g.rule.quantity}{g.rule.unit} · {g.milestone}회 · {g.paidAt?"지급 완료":"지급 대기"}</p>)}
         </details>
-      </section>
+      </section>}
       {!context.current ? (
         <>
-          <NoticeCard title="소속 동호회가 없습니다" body="개인 체크인 실적은 계속 쌓입니다. 동호회에 가입하면 단체 실적도 쌓을 수 있어요." />
+          <NoticeCard title="소속 동호회가 없습니다" body="동호회 가입 후 QR 체크인과 리워드를 이용할 수 있어요." />
           <ClubPathCards />
         </>
       ) : null}
@@ -126,12 +127,12 @@ export default async function DashboardPage() {
           <button className="min-h-12 rounded-2xl bg-pine px-4 text-base font-semibold text-white">전환</button>
         </form>
       ) : null}
-      <div className="grid grid-cols-2 gap-3">
+      {canCheckIn && <div className="grid grid-cols-2 gap-3">
         <Stat label="오늘 체크인" value={todayCheckin && !todayCheckin.cancelledAt ? "완료" : "아직"} />
         {settings.benefitEnabled && <Stat label="오늘 무료 혜택" value={claim ? "사용함" : "미사용"} />}
         <Stat label="이번 달 내 체크인 횟수" value={`${myCheckins}회`} />
         <Stat label="소속 동호회" value={`${activeClubs.length}곳`} />
-      </div>
+      </div>}
       {clubCards.map(({ item, count, summary, rank, gate }) => {
         const target = summary.progress.target || 0;
         const rate = target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 0;
@@ -167,9 +168,9 @@ export default async function DashboardPage() {
           동호회 초대 링크 만들기
         </Link>
       ) : null}
-      <Link href="/checkin" className="flex min-h-16 items-center justify-center rounded-3xl bg-pine text-lg font-bold text-white" data-testid="checkin-link">
+      {canCheckIn && <Link href="/checkin" className="flex min-h-16 items-center justify-center rounded-3xl bg-pine text-lg font-bold text-white" data-testid="checkin-link">
         매장 방문 체크인
-      </Link>
+      </Link>}
       <section className="rounded-3xl bg-white p-5">
         <h2 className="text-lg font-bold">다음 정기모임</h2>
         <p className="mt-2 text-base leading-7">

@@ -26,8 +26,8 @@ export function AdminShell({name,store,children}:{name:string;store:boolean;chil
             {group.items.map(([key,label])=><Link key={key} href={adminPath(key)} prefetch={false}
               aria-current={current?.[0]===key?"page":undefined}>{label}</Link>)}
             {store && group.title==="전광판" && <>
-              <a target="_blank" rel="noopener" href="/store/monthly-ranking-display">1번 전광판 보기 ↗</a>
-              <a target="_blank" rel="noopener" href="/store/monthly-ranking-display-2">2번 전광판 보기 ↗</a>
+              <a target="_blank" rel="noopener" href="/store/monthly-ranking-display">1번 전광판 전체 화면 ↗</a>
+              <a target="_blank" rel="noopener" href="/store/monthly-ranking-display-2">2번 전광판 전체 화면 ↗</a>
             </>}
           </details>
           </section>)}

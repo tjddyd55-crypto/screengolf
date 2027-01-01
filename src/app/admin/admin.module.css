@@ -1,14 +1,14 @@
 .adminRoot {
   min-height: 100vh;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: #f6f8fc;
+  color: #24344d;
   font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .adminHeader {
   padding: 16px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: #111827;
+  border-bottom: 1px solid rgba(56, 78, 108, 0.08);
+  background: #ffffff;
 }
 
 .adminHeaderDesktop {
@@ -48,15 +48,15 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #52647b;
 }
 
 .hamburgerBtn {
   width: 48px;
   height: 48px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(56, 78, 108, 0.12);
   border-radius: 12px;
-  background: #1e293b;
+  background: #ffffff;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -71,7 +71,7 @@
   width: 18px;
   height: 2px;
   border-radius: 2px;
-  background: #e2e8f0;
+  background: #24344d;
 }
 
 .drawerOverlay {
@@ -90,8 +90,8 @@
   left: 0;
   bottom: 0;
   width: min(84vw, 320px);
-  background: #111827;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border-right: 1px solid rgba(56, 78, 108, 0.08);
   transform: translateX(-105%);
   transition: transform 0.22s ease;
   z-index: 70;
@@ -130,7 +130,7 @@
   display: block;
   padding: 14px 12px;
   border-radius: 12px;
-  color: #e2e8f0;
+  color: #24344d;
   text-decoration: none;
   font-size: 15px;
   font-weight: 600;
@@ -139,13 +139,13 @@
 .drawerLinkActive,
 .drawerLink:hover {
   background: rgba(56, 189, 248, 0.12);
-  color: #7dd3fc;
+  color: #174bb6;
 }
 
 .drawerDivider {
   height: 1px;
   margin: 10px 0;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(56, 78, 108, 0.08);
 }
 
 .desktopOnly {
@@ -162,7 +162,7 @@
   z-index: 25;
   margin-top: 20px;
   padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0), #0f172a 28%);
+  background: linear-gradient(180deg, rgba(246, 248, 252, 0), #f6f8fc 28%);
 }
 
 .composeActions {
@@ -187,8 +187,8 @@
   display: block;
   padding: 24px;
   border-radius: 12px;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   color: inherit;
   text-decoration: none;
   transition: transform 0.15s ease, border-color 0.15s ease;
@@ -196,7 +196,7 @@
 
 .card:hover {
   transform: translateY(-2px);
-  border-color: #38bdf8;
+  border-color: #2563eb;
 }
 
 .cardTitle {
@@ -207,7 +207,7 @@
 
 .cardDesc {
   margin: 0;
-  color: #94a3b8;
+  color: #52647b;
   font-size: 14px;
 }
 
@@ -219,7 +219,7 @@
 
 .sceneGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 20px;
   align-items: stretch;
 }
@@ -239,17 +239,17 @@
 .cardStatic:hover:not(.cardApplied):not(.displayUnitCardBroadcasting):not(
     .displayUnitCardWaiting
   ) {
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(56, 78, 108, 0.16);
 }
 
 .cardApplied {
-  border: 2px solid #38bdf8;
+  border: 2px solid #2563eb;
   background: rgba(56, 189, 248, 0.1);
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
 .displayUnitCardBroadcasting {
-  border: 2px solid #38bdf8;
+  border: 2px solid #2563eb;
   background: rgba(56, 189, 248, 0.1);
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
@@ -266,8 +266,8 @@
 .cardStatic.displayUnitCardBroadcasting:hover,
 .card.displayUnitCardBroadcasting:hover,
 .card.cardStatic.displayUnitCardBroadcasting:hover {
-  border: 2px solid #38bdf8;
-  border-color: #38bdf8;
+  border: 2px solid #2563eb;
+  border-color: #2563eb;
   background: rgba(56, 189, 248, 0.12);
   box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.22);
   transform: none;
@@ -282,7 +282,7 @@
 }
 
 .liveStatusWaiting {
-  color: #fbbf24;
+  color: #92400e;
 }
 
 .liveStatusWaiting .liveStatusDot {
@@ -292,19 +292,19 @@
 
 .badgeApplied {
   background: rgba(56, 189, 248, 0.2);
-  color: #7dd3fc;
+  color: #174bb6;
   border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
 .badgeSelected {
   background: rgba(148, 163, 184, 0.18);
-  color: #cbd5e1;
+  color: #354860;
   border: 1px solid rgba(148, 163, 184, 0.35);
 }
 
 .badgeScene {
   background: rgba(251, 191, 36, 0.16);
-  color: #fcd34d;
+  color: #92400e;
   border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
@@ -318,8 +318,8 @@
 
 .cardMeta {
   margin: 8px 0 12px;
-  color: #cbd5e1;
-  font-size: 13px;
+  color: #354860;
+  font-size: 14px;
   line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -338,7 +338,7 @@
   margin: 28px 0 12px;
   font-size: 16px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #24344d;
 }
 
 .adminHeaderBrand {
@@ -366,9 +366,9 @@
   min-width: 160px;
   padding: 8px;
   border-radius: 10px;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.12);
+  box-shadow: 0 8px 22px rgba(30, 55, 90, 0.10);
   z-index: 40;
 }
 
@@ -376,19 +376,19 @@
   display: block;
   padding: 10px 12px;
   border-radius: 8px;
-  color: #e2e8f0;
+  color: #24344d;
   text-decoration: none;
   font-size: 14px;
 }
 
 .headerMenuItem:hover {
   background: rgba(56, 189, 248, 0.12);
-  color: #7dd3fc;
+  color: #174bb6;
 }
 
 .panel {
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   border-radius: 12px;
   padding: 24px;
 }
@@ -397,7 +397,7 @@
   display: inline-flex;
   align-items: center;
   margin-bottom: 16px;
-  color: #38bdf8;
+  color: #2563eb;
   text-decoration: none;
   font-size: 14px;
 }
@@ -418,8 +418,8 @@
 
 .formHint {
   margin: 8px 0 0;
-  color: #94a3b8;
-  font-size: 13px;
+  color: #52647b;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -435,7 +435,7 @@
 
 .googleMeta {
   margin: 0 0 4px;
-  color: #cbd5e1;
+  color: #354860;
   font-size: 14px;
 }
 
@@ -451,8 +451,8 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
-  font-size: 13px;
-  color: #cbd5e1;
+  font-size: 14px;
+  color: #354860;
 }
 
 .formGroup {
@@ -463,7 +463,7 @@
   display: block;
   margin-bottom: 6px;
   font-size: 14px;
-  color: #cbd5e1;
+  color: #354860;
 }
 
 .formInput,
@@ -473,9 +473,9 @@
   box-sizing: border-box;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0f172a;
-  color: #f8fafc;
+  border: 1px solid rgba(56, 78, 108, 0.12);
+  background: #f6f8fc;
+  color: #15233c;
   font-size: 14px;
 }
 
@@ -505,8 +505,9 @@
 }
 
 .btnSecondary {
-  background: #334155;
-  color: white;
+  background: #edf2f8;
+  color: #233d60;
+  border: 1px solid #cdd9e7;
 }
 
 .btnDanger {
@@ -516,13 +517,13 @@
 
 .btnDangerOutline {
   background: transparent;
-  color: #f87171;
+  color: #b91c1c;
   border: 1px solid rgba(248, 113, 113, 0.55);
 }
 
 .btnLink {
   background: transparent;
-  color: #38bdf8;
+  color: #2563eb;
   padding: 0;
 }
 
@@ -569,8 +570,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #24344d;
   text-decoration: none;
   font-size: 18px;
   line-height: 1;
@@ -589,8 +590,8 @@
 .memberCard {
   padding: 16px;
   border-radius: 16px;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
 }
 
 .memberCardTop {
@@ -612,7 +613,7 @@
 .memberCardName {
   font-size: 16px;
   font-weight: 700;
-  color: #f8fafc;
+  color: #15233c;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -620,9 +621,9 @@
 }
 
 .memberCardNickname {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
-  color: #94a3b8;
+  color: #52647b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -634,13 +635,13 @@
   display: block;
   margin: 0 0 10px;
   font-size: 14px;
-  color: #7dd3fc;
+  color: #174bb6;
   text-decoration: none;
   word-break: keep-all;
 }
 
 .memberCardPhoneMuted {
-  color: #64748b;
+  color: #53647a;
 }
 
 .memberCardMeta {
@@ -649,8 +650,8 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 12px;
-  font-size: 13px;
-  color: #cbd5e1;
+  font-size: 14px;
+  color: #354860;
 }
 
 .memberCardMetaLeft {
@@ -687,9 +688,9 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  color: #86efac;
+  color: #14653e;
 }
 
 .liveStatusDot {
@@ -709,7 +710,7 @@
 }
 
 .unitTitleIcon {
-  color: #7dd3fc;
+  color: #174bb6;
   flex-shrink: 0;
   display: inline-flex;
 }
@@ -733,9 +734,9 @@
 
 .appliedLabel {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #52647b;
   letter-spacing: 0.02em;
 }
 
@@ -743,7 +744,7 @@
   margin: 0 0 6px;
   font-size: 18px;
   font-weight: 700;
-  color: #f8fafc;
+  color: #15233c;
   line-height: 1.3;
   word-break: keep-all;
 }
@@ -751,13 +752,13 @@
 .appliedModeLine {
   margin: 0 0 8px;
   font-size: 14px;
-  color: #cbd5e1;
+  color: #354860;
 }
 
 .appliedMetaLine {
   margin: 0 0 12px;
-  font-size: 12px;
-  color: #64748b;
+  font-size: 14px;
+  color: #53647a;
 }
 
 .currentAppliedBanner {
@@ -778,7 +779,7 @@
   min-height: 40px;
   height: 40px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: 14px;
   width: 100%;
   box-sizing: border-box;
   text-align: center;
@@ -797,24 +798,24 @@
 .unitCard {
   padding: 16px;
   border-radius: 16px;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .unitCard:hover:not(.displayUnitCardBroadcasting):not(.displayUnitCardWaiting) {
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(56, 78, 108, 0.16);
 }
 
 .unitCard.displayUnitCardBroadcasting {
-  border: 2px solid #38bdf8;
+  border: 2px solid #2563eb;
   background: rgba(56, 189, 248, 0.1);
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
 .unitCard.displayUnitCardBroadcasting:hover {
-  border: 2px solid #38bdf8;
-  border-color: #38bdf8;
+  border: 2px solid #2563eb;
+  border-color: #2563eb;
   background: rgba(56, 189, 248, 0.12);
   box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.22);
 }
@@ -863,8 +864,8 @@
 
 .unitCardCode {
   margin: 0 0 10px;
-  font-size: 13px;
-  color: #94a3b8;
+  font-size: 14px;
+  color: #52647b;
 }
 
 .modeCheckMark {
@@ -872,9 +873,9 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  color: #7dd3fc;
+  color: #174bb6;
 }
 
 .modalFormScroll {
@@ -889,14 +890,14 @@
 .deleteConfirmBody {
   margin: 0 0 10px;
   font-size: 14px;
-  color: #cbd5e1;
+  color: #354860;
   line-height: 1.5;
 }
 
 .deleteConfirmWarn {
   margin: 0 0 16px;
-  font-size: 13px;
-  color: #f87171;
+  font-size: 14px;
+  color: #b91c1c;
   line-height: 1.45;
 }
 
@@ -913,27 +914,27 @@
 .table th,
 .table td {
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(56, 78, 108, 0.08);
   text-align: left;
   vertical-align: middle;
 }
 
 .table th {
-  color: #94a3b8;
+  color: #52647b;
   font-weight: 600;
 }
 
 .statusNormal {
-  color: #e2e8f0;
+  color: #24344d;
 }
 
 .statusWarning {
-  color: #facc15;
+  color: #854d0e;
   font-weight: 700;
 }
 
 .statusExpired {
-  color: #ef4444;
+  color: #b91c1c;
   font-weight: 700;
 }
 
@@ -946,12 +947,12 @@
 
 .messageSuccess {
   background: rgba(34, 197, 94, 0.15);
-  color: #86efac;
+  color: #14653e;
 }
 
 .messageError {
   background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
+  color: #b91c1c;
 }
 
 .filterRow {
@@ -1058,12 +1059,12 @@
 
 .modeBannerTest {
   background: rgba(251, 191, 36, 0.15);
-  color: #fcd34d;
+  color: #92400e;
 }
 
 .modeBannerLive {
   background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
+  color: #b91c1c;
 }
 
 .summaryGrid {
@@ -1074,16 +1075,16 @@
 }
 
 .summaryItem {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f6f8fc;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   border-radius: 10px;
   padding: 12px;
 }
 
 .summaryLabel {
   margin: 0 0 4px;
-  color: #94a3b8;
-  font-size: 12px;
+  color: #52647b;
+  font-size: 14px;
 }
 
 .summaryValue {
@@ -1100,14 +1101,14 @@
 }
 
 .subNav a {
-  color: #94a3b8;
+  color: #52647b;
   text-decoration: none;
   font-size: 14px;
 }
 
 .subNav a:hover,
 .subNavActive {
-  color: #38bdf8;
+  color: #2563eb;
 }
 
 .cartBar {
@@ -1123,8 +1124,8 @@
   padding: 14px 16px;
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 12px;
-  background: #0b1220;
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
+  background: #ffffff;
+  box-shadow: 0 -4px 18px rgba(30, 55, 90, 0.09);
 }
 
 .cartBarTitle {
@@ -1152,10 +1153,10 @@
   gap: 8px;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
-  font-size: 13px;
+  background: #f6f8fc;
+  border: 1px solid rgba(56, 78, 108, 0.08);
+  color: #354860;
+  font-size: 14px;
 }
 
 .variableRow {
@@ -1178,7 +1179,7 @@
 
 .messagePreview {
   white-space: pre-wrap;
-  background: #0f172a;
+  background: #f6f8fc;
   padding: 12px;
   border-radius: 8px;
   margin-top: 12px;
@@ -1189,15 +1190,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0f172a;
+  background: #f6f8fc;
   padding: 24px;
 }
 
 .loginPanel {
   width: 100%;
   max-width: 400px;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   border-radius: 12px;
   padding: 32px;
 }
@@ -1206,7 +1207,7 @@
   margin: 0 0 24px;
   font-size: 24px;
   font-weight: 700;
-  color: #f8fafc;
+  color: #15233c;
   text-align: center;
 }
 
@@ -1214,18 +1215,18 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .badgeActive {
   background: rgba(34, 197, 94, 0.2);
-  color: #86efac;
+  color: #14653e;
 }
 
 .badgeInactive {
   background: rgba(148, 163, 184, 0.2);
-  color: #cbd5e1;
+  color: #354860;
 }
 
 .modalOverlay {
@@ -1244,8 +1245,8 @@
   max-width: 560px;
   max-height: 90vh;
   overflow-y: auto;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   border-radius: 12px;
   padding: 24px;
 }
@@ -1282,44 +1283,44 @@
   align-items: center;
   padding: 6px 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .smsToneGreen {
   background: rgba(34, 197, 94, 0.18);
-  color: #86efac;
+  color: #14653e;
   border: 1px solid rgba(34, 197, 94, 0.35);
 }
 
 .smsToneBlue {
   background: rgba(59, 130, 246, 0.18);
-  color: #93c5fd;
+  color: #174bb6;
   border: 1px solid rgba(59, 130, 246, 0.35);
 }
 
 .smsToneOrange {
   background: rgba(249, 115, 22, 0.18);
-  color: #fdba74;
+  color: #9a3412;
   border: 1px solid rgba(249, 115, 22, 0.35);
 }
 
 .smsToneYellow {
   background: rgba(234, 179, 8, 0.18);
-  color: #fde047;
+  color: #854d0e;
   border: 1px solid rgba(234, 179, 8, 0.4);
 }
 
 .smsToneRed {
   background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
+  color: #b91c1c;
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
 .smsToneGray {
   background: rgba(148, 163, 184, 0.16);
-  color: #cbd5e1;
+  color: #354860;
   border: 1px solid rgba(148, 163, 184, 0.28);
 }
 
@@ -1336,27 +1337,27 @@
   gap: 6px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f6f8fc;
+  border: 1px solid rgba(56, 78, 108, 0.08);
 }
 
 .smsStatLabel {
-  font-size: 12px;
-  color: #94a3b8;
+  font-size: 14px;
+  color: #52647b;
 }
 
 .smsStatValue {
   font-size: 20px;
   font-weight: 700;
-  color: #f8fafc;
+  color: #15233c;
 }
 
 .smsProgressPanel {
   margin-bottom: 16px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f6f8fc;
+  border: 1px solid rgba(56, 78, 108, 0.08);
 }
 
 .smsProgressMeta {
@@ -1364,7 +1365,7 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
-  color: #cbd5e1;
+  color: #354860;
   font-size: 14px;
 }
 
@@ -1408,11 +1409,11 @@
 }
 
 .smsProgressFill.smsToneRed {
-  background: #ef4444;
+  background: #b91c1c;
 }
 
 .smsProgressFill.smsToneGray {
-  background: #94a3b8;
+  background: #52647b;
 }
 
 .smsBanner {
@@ -1436,32 +1437,32 @@
 
 .smsBannerHint {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   opacity: 0.9;
 }
 
 .smsBannerGreen {
   background: rgba(34, 197, 94, 0.12);
   border-color: rgba(34, 197, 94, 0.35);
-  color: #bbf7d0;
+  color: #14653e;
 }
 
 .smsBannerBlue {
   background: rgba(59, 130, 246, 0.12);
   border-color: rgba(59, 130, 246, 0.35);
-  color: #bfdbfe;
+  color: #174bb6;
 }
 
 .smsBannerYellow {
   background: rgba(234, 179, 8, 0.12);
   border-color: rgba(234, 179, 8, 0.4);
-  color: #fef08a;
+  color: #854d0e;
 }
 
 .smsBannerRed {
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(239, 68, 68, 0.35);
-  color: #fecaca;
+  color: #b91c1c;
 }
 
 .smsRetryRow {
@@ -1473,8 +1474,8 @@
 }
 
 .smsRetryHint {
-  font-size: 13px;
-  color: #94a3b8;
+  font-size: 14px;
+  color: #52647b;
 }
 
 .displayGrid {
@@ -1507,8 +1508,8 @@
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
-  font-size: 13px;
+  color: #b91c1c;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -1519,8 +1520,8 @@
 .fileInput {
   width: 100%;
   margin-top: 4px;
-  color: #cbd5e1;
-  font-size: 13px;
+  color: #354860;
+  font-size: 14px;
 }
 
 .sceneUploadInput {
@@ -1846,7 +1847,7 @@
     flex: 0 0 auto;
     padding: 10px 14px;
     border-radius: 999px;
-    background: #1e293b;
+    background: #ffffff;
     font-size: 14px;
   }
 
@@ -1878,8 +1879,8 @@
     margin-bottom: 12px;
     padding: 16px;
     border-radius: 16px;
-    background: #0f172a;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #f6f8fc;
+    border: 1px solid rgba(56, 78, 108, 0.08);
     height: auto !important;
   }
 
@@ -1891,7 +1892,7 @@
     width: 100% !important;
     max-width: none !important;
     padding: 8px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgba(56, 78, 108, 0.06);
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
@@ -1905,9 +1906,9 @@
 
   .table tbody td::before {
     content: attr(data-label);
-    color: #94a3b8;
+    color: #52647b;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 14px;
     text-align: left;
     flex: 0 0 36%;
     max-width: 42%;
@@ -1977,7 +1978,7 @@
     bottom: 0;
     padding-top: 12px;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: #1e293b;
+    background: #ffffff;
     flex-direction: row;
   }
 
@@ -2128,7 +2129,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  color: #cbd5e1;
+  color: #354860;
   font-size: 14px;
   font-weight: 600;
 }
@@ -2153,8 +2154,8 @@
 
 .sceneCurrentSectionLabel {
   margin: 0 0 10px;
-  color: #86efac;
-  font-size: 13px;
+  color: #14653e;
+  font-size: 14px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -2163,7 +2164,7 @@
 
 .sceneCurrentSectionName {
   margin: 0;
-  color: #f8fafc;
+  color: #15233c;
   font-size: 20px;
   font-weight: 800;
   line-height: 1.3;
@@ -2171,8 +2172,8 @@
 
 .sceneRestSectionLabel {
   margin: 0 0 10px;
-  color: #94a3b8;
-  font-size: 13px;
+  color: #52647b;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -2185,12 +2186,12 @@
   margin: 0 0 8px;
   font-size: 22px;
   font-weight: 800;
-  color: #f8fafc;
+  color: #15233c;
 }
 
 .sceneEmptyDesc {
   margin: 0 0 20px;
-  color: #94a3b8;
+  color: #52647b;
   font-size: 15px;
 }
 
@@ -2240,9 +2241,9 @@
   min-width: 40px;
   min-height: 40px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(15, 23, 42, 0.55);
-  color: #e2e8f0;
+  border: 1px solid rgba(56, 78, 108, 0.14);
+  background: #f1f5f9;
+  color: #24344d;
   cursor: grab;
   font-size: 16px;
   line-height: 1;
@@ -2253,7 +2254,7 @@
 }
 
 .sceneDragHandle:focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
 
@@ -2371,9 +2372,9 @@
   margin: 12px 0;
   padding: 18px 16px 14px;
   border-radius: 28px;
-  border: 8px solid #0b1220;
-  background: #111827;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border: 8px solid #ffffff;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(56, 78, 108, 0.08);
 }
 
 .expirySmsPhonePreview pre {
@@ -2383,7 +2384,7 @@
   font-family: inherit;
   font-size: 14px;
   line-height: 1.5;
-  color: #f8fafc;
+  color: #15233c;
 }
 
 .expirySmsHistoryList {
@@ -2392,8 +2393,8 @@
 }
 
 .expirySmsHistoryCard {
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(56, 78, 108, 0.08);
   border-radius: 12px;
   padding: 16px;
 }
@@ -2408,7 +2409,7 @@
 .expirySmsHistoryBody {
   white-space: pre-wrap;
   word-break: break-word;
-  background: #0f172a;
+  background: #f6f8fc;
   border-radius: 8px;
   padding: 10px;
   margin: 8px 0;
@@ -2474,3 +2475,14 @@
   }
 }
 
+
+.sceneCurrentSection { background: transparent; border: 0; padding: 0; }
+.sceneCurrentSection .sceneGrid { grid-template-columns: minmax(0, 420px); }
+.sceneGrid .sceneCard { min-width: 0; background: white; border: 1px solid #d7e0ec; box-shadow: 0 2px 6px #1e375409; }
+.sceneGrid .sceneCardCurrent { border: 2px solid #268064; box-shadow: none; padding-left: 16px; }
+.sceneCardCurrent::before { display: none; }
+.sceneCard .sceneDragHandle, .sceneCard .sceneRenameButton { flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; display: grid; place-items: center; padding: 0; }
+.sceneCardActions .btn { min-height: 44px; height: auto; padding: 6px; }
+.sceneCard .cardMeta:empty { display:none; }
+.contactSelect { display: inline-grid; width: 44px; height: 44px; place-items: center; cursor: pointer; }
+body .contactSelect input[type="checkbox"]:is(:enabled,:disabled) { width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 0; accent-color: #1d4ed8; cursor: pointer; }
