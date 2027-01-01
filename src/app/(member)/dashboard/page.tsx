@@ -1,6 +1,6 @@
+import { ClubHero } from "@/components/club-hero";
+import { MemberProgress } from "@/components/member-progress";
 import {linkedPass} from "@/server/store-link";
-import {operationalCheckInWhere} from "@/server/performance";
-import {milestone} from "@/lib/admin/milestones";
 import Scan from "@/components/scan";
 import { redirect } from "next/navigation";
 import { switchClub } from "@/app/actions/member";
@@ -25,12 +25,7 @@ export default async function DashboardPage() {
   const context = await memberContext();
   if (!context) redirect("/login");
   const userId=context.user.id;
-  const [pass,total,rules,grants]=await Promise.all([
-    linkedPass(context.user),
-    prisma.checkIn.count({where:operationalCheckInWhere({userId})}),
-    prisma.memberRewardRule.findMany({where:{active:true},orderBy:{target:"asc"}}),
-    prisma.memberGrant.findMany({where:{userId,cancelled:false},include:{rule:true},orderBy:[{paidAt:{sort:"desc",nulls:"first"}},{createdAt:"desc"}]})
-  ]);
+  const pass=await linkedPass(context.user);
   const month = kstMonthKey();
   const settings = await getSettings();
   const clubId = context.current?.clubId;
@@ -41,7 +36,7 @@ export default async function DashboardPage() {
     orderBy: { updatedAt: "desc" },
     take: 3,
   });
-  const activeClubs = context.memberships.filter((item) => item.status === "ACTIVE");
+  const activeClubs = context.memberships.filter((item) => item.status === "ACTIVE" && item.club.status === "ACTIVE");
   const [myCheckins, todayCheckin, claim, notice, nextEvent, ranking] = await Promise.all([
     memberMonthCheckins(context.user.id, month),
     prisma.checkIn.findUnique({ where: { userId_storeId_kstDate: { userId: context.user.id, storeId: settings.storeId, kstDate: today } } }),
@@ -68,52 +63,24 @@ export default async function DashboardPage() {
   const invite = clubId
     ? await prisma.clubInvitation.findFirst({ where: { clubId, revokedAt: null }, orderBy: { createdAt: "desc" } })
     : null;
+  const selected = clubCards.find(c=>c.item.clubId===clubId) ?? clubCards[0];
   return (
     <div className="space-y-4">
-      <div data-testid="dashboard-status">
+      {selected ? <>
+        <ClubHero label={Number(month.slice(-2))+"월 동호회 순위"} title={selected.item.club.name+(selected.rank?" · "+selected.rank+"위":"")} count={selected.count} mine={myCheckins}/>
+        {todayCheckin && !todayCheckin.cancelledAt ?
+          <Link href="/benefits" className="block text-center bg-pine text-white font-bold rounded-2xl p-4">오늘 체크인 완료 · 내 혜택 보기</Link> : <Scan/>}
+        <MemberProgress userId={userId} myCheckins={myCheckins}/>
+      </> : <>
+        <ClubHero title="반가워요!" label={context.user.name+" 님"}/>
+        <p>동호회에 가입하면 입구 QR 체크인과 리워드를 이용할 수 있어요.</p>
+        <div data-testid="dashboard-apply"><ClubPathCards/></div>
+      </>}
+      <div className="flex items-center justify-between" data-testid="dashboard-status">
+        <b>{context.user.name} 님</b>
         {applicationStatus ? <StatusBadge kind="club" value={applicationStatus} /> : <StatusBadge kind="user" value={context.user.status} />}
       </div>
-      <Scan/>
       {pass && <section className="ui-card">{pass.name} · 만기 {pass.expires??"미등록"}</section>}
-      <section className="ui-card space-y-3">
-        <h2 className="text-xl font-bold">개인 누적 체크인 {total}회</h2>
-        {rules.map(rule=>{
-          const count=rule.monthly?myCheckins:total;
-          const {left}=milestone(count,rule.target,rule.recurring);
-          return <div key={rule.id}><p>{rule.name} {rule.quantity}{rule.unit} · {rule.monthly?"월간":"누적"} {rule.target}회 {rule.recurring?"마다":""}</p>
-            <progress aria-label={rule.name} className="w-full" value={rule.target-left} max={rule.target}/>
-            <p>{left?left+"회 남음":"목표 도달"}</p></div>
-        })}
-        <details><summary className="min-h-12">내 상품 · 지급 대기 {grants.filter(g=>!g.paidAt).length}건</summary>
-          {grants.map(g=><p key={g.id}>{g.rule.name} {g.rule.quantity}{g.rule.unit} · {g.milestone}회 · {g.paidAt?"지급 완료":"지급 대기"}</p>)}
-        </details>
-      </section>
-      {!context.current ? (
-        <>
-          <NoticeCard title="소속 동호회가 없습니다" body="개인 체크인 실적은 계속 쌓입니다. 동호회에 가입하면 단체 실적도 쌓을 수 있어요." />
-          <ClubPathCards />
-        </>
-      ) : null}
-      <section className="space-y-3">
-        <Link href="/clubs/apply" className="ui-card block min-h-16" data-testid="dashboard-apply">
-          <span className="block text-lg font-bold">동호회 신청</span>
-          <span className="mt-2 block text-base leading-7 text-muted">새로운 동호회 등록 신청</span>
-        </Link>
-        {applications.map((item) => (
-          <p key={item.clubId} className="ui-card text-base leading-7" data-testid="application-status">
-            {item.club.name} · {APPLICATION_STATUS_LABEL[item.club.status]}
-          </p>
-        ))}
-      </section>
-      {rejectedRequests.map((request) => (
-        <NoticeCard
-          key={request.id}
-          title={`${request.club.name} 가입이 거절되었습니다`}
-          body="다른 동호회에 신청할 수 있습니다."
-          href="/clubs/current"
-          action="다른 동호회 보기"
-        />
-      ))}
       {activeClubs.length > 1 ? (
         <form action={switchClub} className="flex gap-2">
           <select name="clubId" defaultValue={clubId} className="min-h-12 flex-1 rounded-2xl border border-line bg-white px-3 text-base">
@@ -126,12 +93,25 @@ export default async function DashboardPage() {
           <button className="min-h-12 rounded-2xl bg-pine px-4 text-base font-semibold text-white">전환</button>
         </form>
       ) : null}
-      <div className="grid grid-cols-2 gap-3">
-        <Stat label="오늘 체크인" value={todayCheckin && !todayCheckin.cancelledAt ? "완료" : "아직"} />
-        {settings.benefitEnabled && <Stat label="오늘 무료 혜택" value={claim ? "사용함" : "미사용"} />}
-        <Stat label="이번 달 내 체크인 횟수" value={`${myCheckins}회`} />
-        <Stat label="소속 동호회" value={`${activeClubs.length}곳`} />
-      </div>
+      <section className="rounded-3xl bg-white p-5">
+        <h2 className="text-lg font-bold">다음 정기모임</h2>
+        <p className="mt-2 text-base leading-7">
+          {nextEvent ? `${nextEvent.title} · ${formatKstDateTime(nextEvent.startsAt)}` : context.current?.club.regularMeeting || "등록된 일정이 없습니다."}
+        </p>
+      </section>
+      <section className="rounded-3xl bg-white p-5">
+        <h2 className="text-lg font-bold">공지</h2>
+        {notice ? (
+          <>
+            <p className="mt-2 text-base font-semibold">{notice.title}</p>
+            <p className="mt-1 line-clamp-4 text-base leading-7 text-muted">{notice.body}</p>
+          </>
+        ) : (
+          <p className="mt-2 text-base text-muted">아직 공지가 없습니다.</p>
+        )}
+      </section>
+
+      <Link href="/history" className="block ui-card">체크인 내역 보기{settings.benefitEnabled && claim ? " · 오늘 무료 혜택 사용함" : ""}</Link>
       {clubCards.map(({ item, count, summary, rank, gate }) => {
         const target = summary.progress.target || 0;
         const rate = target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 0;
@@ -167,35 +147,26 @@ export default async function DashboardPage() {
           동호회 초대 링크 만들기
         </Link>
       ) : null}
-      <Link href="/checkin" className="flex min-h-16 items-center justify-center rounded-3xl bg-pine text-lg font-bold text-white" data-testid="checkin-link">
-        매장 방문 체크인
-      </Link>
-      <section className="rounded-3xl bg-white p-5">
-        <h2 className="text-lg font-bold">다음 정기모임</h2>
-        <p className="mt-2 text-base leading-7">
-          {nextEvent ? `${nextEvent.title} · ${formatKstDateTime(nextEvent.startsAt)}` : context.current?.club.regularMeeting || "등록된 일정이 없습니다."}
-        </p>
+      <section className="space-y-3">
+        {selected && <Link href="/clubs/apply" className="ui-card block min-h-16" data-testid="dashboard-apply">
+          <span className="block text-lg font-bold">동호회 신청</span>
+          <span className="mt-2 block text-base leading-7 text-muted">새로운 동호회 등록 신청</span>
+        </Link>}
+        {applications.map((item) => (
+          <p key={item.clubId} className="ui-card text-base leading-7" data-testid="application-status">
+            {item.club.name} · {APPLICATION_STATUS_LABEL[item.club.status]}
+          </p>
+        ))}
       </section>
-      <section className="rounded-3xl bg-white p-5">
-        <h2 className="text-lg font-bold">공지</h2>
-        {notice ? (
-          <>
-            <p className="mt-2 text-base font-semibold">{notice.title}</p>
-            <p className="mt-1 line-clamp-4 text-base leading-7 text-muted">{notice.body}</p>
-          </>
-        ) : (
-          <p className="mt-2 text-base text-muted">아직 공지가 없습니다.</p>
-        )}
-      </section>
+      {rejectedRequests.map((request) => (
+        <NoticeCard
+          key={request.id}
+          title={`${request.club.name} 가입이 거절되었습니다`}
+          body="다른 동호회에 신청할 수 있습니다."
+          href="/clubs/current"
+          action="다른 동호회 보기"
+        />
+      ))}
     </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <section className="rounded-3xl bg-white p-4">
-      <p className="text-base text-muted">{label}</p>
-      <p className="mt-1 text-xl font-bold">{value}</p>
-    </section>
   );
 }

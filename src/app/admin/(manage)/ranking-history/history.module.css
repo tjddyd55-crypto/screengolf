@@ -1,15 +1,15 @@
-.history {max-width: 850px; color: #f1f5f9; font-size: 16px}
+.history {max-width: 850px; color: #15233c; font-size: 16px}
 .history h1 {font-size: 26px; font-weight: 750}
-.history h2 {font-size: 21px; font-weight: 700; color: #5eead4}
-.history p {color: #cbd5e1; margin: 10px 0; font-size: 14px; line-height: 1.6}
+.history h2 {font-size: 21px; font-weight: 700; color: #1d4ed8}
+.history p {color: #44546a; margin: 10px 0; font-size: 14px; line-height: 1.6}
 .history form {display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 22px 0}
 .history label {display: grid; gap: 6px; font-size: 14px}
-.history select, .history button {border-radius: 9px; padding: 0 12px; min-height: 46px; background: #1e293b; color: white; border: 1px solid #64748b; font-size: 16px}
-.history button {background: #5eead4; color: #0f172a; font-weight: 700; min-width: 88px; cursor: pointer}
-.history article {border: 1px solid #334155; border-radius: 16px; padding: clamp(12px, 3vw, 24px); background: #111c30}
+.history select, .history button {border-radius: 9px; padding: 0 12px; min-height: 46px; background: #ffffff; color: #17243a; border: 1px solid #64748b; font-size: 16px}
+.history button {background: #1d4ed8; color: white; font-weight: 700; min-width: 88px; cursor: pointer}
+.history article {border: 1px solid #d7e0ec; border-radius: 16px; padding: clamp(12px, 3vw, 24px); background: #ffffff}
 .history table {width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0}
-.history td, .history th {border-bottom: 1px solid #334155; padding: 12px 2px; text-align: left; overflow-wrap: anywhere}
+.history td, .history th {border-bottom: 1px solid #d7e0ec; padding: 12px 2px; text-align: left; overflow-wrap: anywhere}
 .history th:first-child {width: 21%}
 .history th:last-child {width: 29%}
 .history tr > :last-child {text-align: right; font-variant-numeric: tabular-nums}
-.history tbody tr:first-child {color: #fcd34d; font-weight: 700}
+.history tbody tr:first-child {color: #854d0e; font-weight: 700}

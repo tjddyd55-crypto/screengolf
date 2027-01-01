@@ -817,7 +817,7 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
 
       <div className={styles.sceneToolbar}>
         <div className={styles.sceneCounts}>
-          <span>Scene {counts.totalActive}개</span>
+          <span>장면 {counts.totalActive}개</span>
           <span>현재 송출중 {counts.currentCount}개</span>
         </div>
         <label className={styles.sceneSearchLabel}>

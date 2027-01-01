@@ -614,12 +614,12 @@ function GoogleContactsPageInner() {
           <thead>
             <tr>
               <th title={`현재 페이지 ${contacts.length}명 선택`}>
-                <input
+                <label className={styles.contactSelect}><input
                   type="checkbox"
                   checked={allPageSelected}
                   onChange={toggleSelectAllPage}
                   aria-label={`현재 페이지 ${contacts.length}명 선택`}
-                />
+                /></label>
               </th>
               <th>이름</th>
               <th className={styles.desktopCol}>닉네임</th>
@@ -639,12 +639,12 @@ function GoogleContactsPageInner() {
               contacts.map((contact) => (
                 <tr key={contact.id}>
                   <td data-label="선택">
-                    <input
+                    <label className={styles.contactSelect}><input
                       type="checkbox"
                       checked={selectedIds.includes(contact.id)}
                       onChange={() => toggleSelect(contact.id)}
                       aria-label={`${contact.name} 선택`}
-                    />
+                    /></label>
                   </td>
                   <td data-label="이름" title={contact.name}>
                     {contact.name}

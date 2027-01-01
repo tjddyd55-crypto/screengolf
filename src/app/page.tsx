@@ -23,7 +23,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col gap-4 px-5 py-8 lg:max-w-3xl">
       <h1 className="text-3xl font-bold leading-tight">{STORE_NAME}</h1>
-      <p className="text-base leading-7 text-muted">동호회 없이도 체크인하고 개인 리워드를 받을 수 있어요.</p>
+      <p className="text-base leading-7 text-muted">일반 회원도 가입할 수 있어요. QR 체크인과 리워드는 동호회 회원 전용입니다.</p>
       <details className="ui-card"><summary className="min-h-12 cursor-pointer">홈 화면에 멤버십 추가하기</summary><p>안드로이드는 브라우저 메뉴에서 앱 설치 또는 홈 화면에 추가를 선택하세요. 아이폰은 Safari에서 공유 버튼을 누른 후 홈 화면에 추가를 선택하세요.</p></details>
       {query.withdrawn ? <p className="ui-card text-base leading-7">탈퇴가 완료되었습니다. 기록은 법정 보존 범위에서 남을 수 있습니다.</p> : null}
       {query.deleted ? <p className="ui-card text-base leading-7">개인정보 삭제 요청이 반영되었습니다.</p> : null}

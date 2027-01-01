@@ -13,7 +13,8 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   ]);
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">공지사항</h1>
+      <h1 className="text-2xl font-bold">앱 공지사항</h1>
+      <p className="text-base text-muted">게시한 공지는 회원 앱 홈에 표시됩니다. 전체 회원 또는 특정 동호회를 선택하세요. 매장 전광판 공지는 전광판 메뉴에서 관리합니다.</p>
       <ActionForm action={saveAnnouncementAction}>
         <Field label="제목"><input name="title" required className={controlClass} /></Field>
         <Field label="내용"><textarea name="body" required className={`${controlClass} min-h-28 py-3`} /></Field>

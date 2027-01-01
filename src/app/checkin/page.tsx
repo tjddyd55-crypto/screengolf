@@ -1,3 +1,5 @@
+import { MemberShell } from "@/components/member-shell";
+import Scan from "@/components/scan";
 import { ActionForm, Field, SubmitButton, controlClass } from "@/components/action-form";
 import { BenefitHighlight } from "@/components/benefit-highlight";
 import { NoticeCard } from "@/components/notice-card";
@@ -39,21 +41,21 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
     where: { userId_storeId_kstDate: { userId: context.user.id, storeId: settings.storeId, kstDate: kstDateString() } },
   });
   const clubs = context.memberships.filter((item) => item.status === "ACTIVE" && item.club.status === "ACTIVE");
-  const hasAffiliation = context.memberships.some((item) => item.status === "ACTIVE");
+  if (!clubs.length) return <MemberShell active={false}><NoticeCard title="동호회 회원 전용 체크인입니다" href="/clubs/current" action="동호회 보기"/></MemberShell>;
   const valid = Boolean(qr && qr.ok);
   return (
-    <main className="ui-page">
-      <StoreMark />
+    <MemberShell active><main className="space-y-4">
       <p className="text-2xl font-bold">{context.user.name}</p>
       <h1 className="text-base text-muted">방문 체크인</h1>
       <BenefitHighlight />
       {today ? (
         <div className="mt-6">
-          <NoticeCard title="오늘 이미 체크인하셨어요" href="/benefits" action="무료 혜택 보기" testId="duplicate-checkin" />
+          <NoticeCard title="오늘 이미 체크인하셨어요" href="/benefits" action="내 혜택 보기" testId="duplicate-checkin" />
         </div>
       ) : null}
       {!today && (!token || !valid) ? (
         <div className="mt-6">
+          <Scan/>
           <NoticeCard title="매장 QR이 필요합니다" body="입구 화면의 QR을 스캔해 주세요." href="/" action="홈으로" />
         </div>
       ) : null}
@@ -76,18 +78,6 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
           <SubmitButton>방문 체크인</SubmitButton>
         </ActionForm>
       ) : null}
-      {valid && !today && clubs.length === 0 && !hasAffiliation ? (
-        <ActionForm action={submitCheckIn} className="mt-6 space-y-4">
-          <input type="hidden" name="token" value={token} />
-          <p className="text-base leading-7">동호회 없이도 체크인됩니다. 혜택은 없습니다.</p>
-          <SubmitButton>방문 체크인</SubmitButton>
-        </ActionForm>
-      ) : null}
-      {valid && !today && clubs.length === 0 && hasAffiliation ? (
-        <div className="mt-6">
-          <NoticeCard title="운영 중이 아닌 동호회는 체크인할 수 없습니다" href="/" action="홈으로" />
-        </div>
-      ) : null}
-    </main>
+    </main></MemberShell>
   );
 }

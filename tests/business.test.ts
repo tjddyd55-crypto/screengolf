@@ -240,7 +240,7 @@ describe("권한과 재고, 통계", () => {
     expect(membership?.source).toBe("INVITE");
   });
 
-  it("운영 중이 아닌 동호회는 체크인을 거절하고, 소속이 없으면 체크인만 된다", async () => {
+  it("운영 중이 아닌 동호회는 체크인을 거절하고, 소속이 없는 일반 회원도 거절한다", async () => {
     const member = await user("01070000090", "정지회");
     const pendingPerson = await user("01070000092", "대기");
     const solo = await user("01070000091", "무소속");
@@ -253,8 +253,9 @@ describe("권한과 재고, 통계", () => {
     const store = await performCheckIn({ userId: solo.id, qrToken: "qr-token" });
     expect(denied.ok).toBe(false);
     expect(pendingDenied.ok).toBe(false);
-    expect(store.ok).toBe(true);
-    expect((await prisma.checkIn.findFirst({ where: { userId: solo.id } }))?.clubId).toBeNull();
+    expect(store.ok).toBe(false);
+    expect((await performCheckIn({ userId: solo.id, clubId: suspended.id, qrToken: "qr-token" })).ok).toBe(false);
+    expect(await prisma.checkIn.count({ where: { userId: solo.id } })).toBe(0);
     const drink = await freeItem("무소속음료", "DRINK");
     expect((await claimBenefit({ userId: solo.id, itemId: drink.itemId })).ok).toBe(false);
     expect(await prisma.checkIn.count({ where: { userId: member.id } })).toBe(0);
@@ -376,15 +377,16 @@ describe("권한과 재고, 통계", () => {
   });
 });
 
-it("credits one personal reward for simultaneous general member check-ins with daily gifts off", async () => {
+it("credits one personal reward for simultaneous club member check-ins with daily gifts off", async () => {
   await updateSettings({ benefitEnabled: false });
   const member = await user("01055554444", "General");
+  const club = await clubWith("개인 실적", "ACTIVE", [{ id: member.id, role: "MEMBER" }]);
   await openQr();
   const rule = await prisma.memberRewardRule.create({
     data: { name: "Coupon", quantity: 1, unit: "ticket", target: 1, monthly: false, recurring: true, active: true },
   });
   try {
-    const attempts = await Promise.all([1, 2].map(() => performCheckIn({ userId: member.id, qrToken: "qr-token" })));
+    const attempts = await Promise.all([1, 2].map(() => performCheckIn({ userId: member.id, clubId: club.id, qrToken: "qr-token" })));
     expect(attempts.filter(result => result.ok)).toHaveLength(1);
     expect(await prisma.memberGrant.count({ where: { userId: member.id, ruleId: rule.id, cancelled: false } })).toBe(1);
     expect((await claimBenefit({ userId: member.id, itemId: "disabled" })).ok).toBe(false);
@@ -396,6 +398,7 @@ it("credits one personal reward for simultaneous general member check-ins with d
 
 it("does not grant a personal reward outside the configured event window", async () => {
   const member = await user("01055556666", "Period");
+  const club = await clubWith("기간 실적", "ACTIVE", [{ id: member.id, role: "MEMBER" }]);
   await openQr();
   const rule = await prisma.memberRewardRule.create({
     data: {
@@ -404,7 +407,7 @@ it("does not grant a personal reward outside the configured event window", async
     },
   });
   try {
-    const result = await performCheckIn({ userId: member.id, qrToken: "qr-token" });
+    const result = await performCheckIn({ userId: member.id, clubId: club.id, qrToken: "qr-token" });
     expect(result.ok).toBe(true);
     expect(await prisma.memberGrant.count({ where: { userId: member.id, ruleId: rule.id } })).toBe(0);
   } finally {

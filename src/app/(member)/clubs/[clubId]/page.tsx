@@ -1,3 +1,4 @@
+import { rankingForMonth, operationalCheckInWhere } from "@/server/performance";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { NoticeCard } from "@/components/notice-card";
@@ -23,17 +24,25 @@ export default async function ClubPage({ params }: { params: Promise<{ clubId: s
   const [members, gate, monthCheckins, myCheckins, notices, events, tournaments] = await Promise.all([
     listPublicMembers(clubId),
     benefitGate(clubId),
-    prisma.checkIn.count({ where: { clubId, kstDate: { startsWith: month } } }),
-    context ? prisma.checkIn.count({ where: { clubId, userId: context.user.id, kstDate: { startsWith: month } } }) : Promise.resolve(0),
+    prisma.checkIn.count({ where: operationalCheckInWhere({ clubId, kstDate: { startsWith: month } }) }),
+    context ? prisma.checkIn.count({ where: operationalCheckInWhere({ clubId, userId: context.user.id, kstDate: { startsWith: month } }) }) : Promise.resolve(0),
     prisma.announcement.findMany({ where: { clubId, status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, take: 3 }),
     prisma.clubEvent.findMany({ where: { clubId, startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, take: 3 }),
     prisma.tournament.findMany({ where: { clubId }, orderBy: { eventDate: "desc" }, take: 3 }),
   ]);
   const mine = context?.memberships.find((item) => item.clubId === clubId);
+  const ranking = mine?.status === "ACTIVE" && club.status==="ACTIVE" ? (await rankingForMonth(month)).filter(c=>c.status==="ACTIVE" && (c.displayPublic || c.id===clubId)).slice(0,5) : [];
   const canManage = canOperateClub(mine);
   const progress = Math.max(0, Math.min(100, Math.round((gate.activeCount / Math.max(gate.min, 1)) * 100)));
   return (
     <div className="space-y-4">
+      {ranking.length>0 && <section className="ui-card">
+        <h2 className="text-lg font-bold">{Number(month.slice(-2))}월 동호회 순위</h2>
+        <p className="text-muted text-sm">공개 동호회 및 내 동호회 · 체크인 횟수</p>
+        {ranking.map(c=><div key={c.id} className="flex gap-3 border-b border-line py-3">
+          <b>{c.rank}위</b><span className="flex-1">{c.name}</span><b className="text-pine">{c.checkins}회</b>
+        </div>)}
+      </section>}
       <header className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 truncate text-2xl font-bold">{club.name}</h1>
         <StatusBadge kind="club" value={club.status} />

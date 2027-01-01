@@ -1,7 +1,7 @@
 name: Unified store verification
 on:
   push:
-    branches: [feat/unified-store]
+    branches: [feat/unified-store, feat/admin-menu-groups]
 permissions:
   contents: read
 jobs:
