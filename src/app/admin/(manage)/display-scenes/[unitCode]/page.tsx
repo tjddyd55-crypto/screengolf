@@ -65,6 +65,9 @@ type DisplayScene = SceneCardData & {
   sort_order: number
   is_active: boolean
   summary: string
+  playback_duration_sec?: number | null
+  advance_on_end?: boolean
+  video_loop?: boolean
 }
 
 type NoticeOption = {
@@ -82,6 +85,9 @@ type SceneForm = {
   media_right_file_id: string
   sort_order: string
   is_active: boolean
+  playback_duration_sec: string
+  advance_on_end: boolean
+  video_loop: boolean
 }
 
 const EMPTY_FORM: SceneForm = {
@@ -93,6 +99,9 @@ const EMPTY_FORM: SceneForm = {
   media_right_file_id: "",
   sort_order: "",
   is_active: true,
+  playback_duration_sec: "",
+  advance_on_end: false,
+  video_loop: true,
 }
 
 function isAssetMissing(
@@ -178,6 +187,7 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
     null,
   )
   const [broadcastSceneId, setBroadcastSceneId] = useState<number | null>(null)
+  const [broadcastReason, setBroadcastReason] = useState<string | null>(null)
   const [broadcastModeLabel, setBroadcastModeLabel] = useState<string | null>(
     null,
   )
@@ -206,6 +216,7 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
             broadcast_scene_id?: number | null
             current_scene_name?: string | null
             mode_label?: string | null
+            broadcast_reason?: string | null
           }
         }
 
@@ -220,6 +231,7 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
         setBroadcastSceneName(settingsJson.data?.current_scene_name ?? null)
         setBroadcastSceneId(settingsJson.data?.broadcast_scene_id ?? null)
         setBroadcastModeLabel(settingsJson.data?.mode_label ?? null)
+        setBroadcastReason(settingsJson.data?.broadcast_reason ?? null)
       } catch {
         setError("Scene 목록을 불러오지 못했습니다.")
       } finally {
@@ -307,6 +319,11 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
         : "",
       sort_order: String(full.sort_order),
       is_active: full.is_active,
+      playback_duration_sec: full.playback_duration_sec
+        ? String(full.playback_duration_sec)
+        : "",
+      advance_on_end: Boolean(full.advance_on_end),
+      video_loop: full.video_loop !== false,
     })
     setShowModal(true)
     setMessage("")
@@ -329,6 +346,11 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
         : null,
       sort_order: form.sort_order ? Number(form.sort_order) : undefined,
       is_active: form.is_active,
+      playback_duration_sec: form.playback_duration_sec
+        ? Number(form.playback_duration_sec)
+        : null,
+      advance_on_end: form.advance_on_end,
+      video_loop: form.video_loop,
     }
   }
 
@@ -768,7 +790,9 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
         </p>
         {broadcastStatus === "WAITING" ? (
           <p className={styles.appliedMetaLine}>
-            {getBroadcastStatusHint(broadcastStatus)}
+            {broadcastReason === "ASSET_MISSING"
+              ? "미디어 파일이 없거나 손상되어 송출할 수 없습니다. 전광판은 골프 순위로 복귀합니다."
+              : getBroadcastStatusHint(broadcastStatus)}
           </p>
         ) : broadcastModeLabel || currentScene ? (
           <p className={styles.appliedModeLine}>
@@ -987,6 +1011,42 @@ export default function AdminDisplayScenesPage({ params }: PageProps) {
                     setAssetUploading((prev) => ({ ...prev, full: loading }))
                   }
                 />
+              ) : null}
+
+              {form.mode === "media_full" ? (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>장면 재생 시간(초)</label>
+                  <input
+                    className={styles.formInput}
+                    type="number"
+                    min={1}
+                    max={300}
+                    value={form.playback_duration_sec}
+                    onChange={(event) =>
+                      setForm({ ...form, playback_duration_sec: event.target.value })
+                    }
+                  />
+                  <label className={styles.formLabel}>
+                    <input
+                      type="checkbox"
+                      checked={form.video_loop}
+                      onChange={(event) =>
+                        setForm({ ...form, video_loop: event.target.checked })
+                      }
+                    />{" "}
+                    영상 반복 재생
+                  </label>
+                  <label className={styles.formLabel}>
+                    <input
+                      type="checkbox"
+                      checked={form.advance_on_end}
+                      onChange={(event) =>
+                        setForm({ ...form, advance_on_end: event.target.checked })
+                      }
+                    />{" "}
+                    영상 종료 후 다음 장면으로 이동
+                  </label>
+                </div>
               ) : null}
 
               {form.mode === "media_split" ? (

@@ -39,12 +39,14 @@ export default async function Personal({searchParams}:{searchParams:Promise<{pag
         </div>
         <label className="flex items-center"><input type="checkbox" name="monthly"/>매월 새로 집계</label>
         <label className="flex items-center"><input type="checkbox" name="recurring"/>기준 횟수마다 반복 지급</label>
-        <p>새 상품은 사용 중지 상태로 등록됩니다. 등록 후 다시 사용을 눌러야 지급이 시작됩니다.</p>
+        <label className="block">적용 시작일<input name="startsOn" type="date" className={controlClass}/></label>
+        <label className="block">적용 종료일<input name="endsOn" type="date" className={controlClass}/></label>
+        <p>대상은 개인 회원입니다. 새 상품은 사용 중지 상태로 등록되며, 등록 후 다시 사용을 눌러야 지급이 시작됩니다.</p>
         <SubmitButton>상품 등록</SubmitButton>
       </ActionForm>
     </details>
     {rules.map(r=><section key={r.id} className="ui-card">
-      <p>{r.monthly?"월간":"누적"} · {r.target}회 {r.recurring?"마다":"최초 1회"} · {r.name} {r.quantity}{r.unit}</p>
+      <p>{r.active?"사용 중":"사용 중지"} · 개인 · {r.monthly?"월간":"누적"} · {r.target}회 {r.recurring?"마다":"최초 1회"} · {r.name} {r.quantity}{r.unit}{r.startsOn||r.endsOn?` · ${r.startsOn??"시작 없음"}~${r.endsOn??"종료 없음"}`:""}</p>
       <ActionForm action={personalAction}><input type="hidden" name="id" value={r.id}/><input type="hidden" name="mode" value={r.active?"pause":"resume"}/><SubmitButton>{r.active?"사용 중지":"다시 사용"}</SubmitButton></ActionForm>
     </section>)}
     <div className="flex gap-5"><Link className="py-3" href="?paid=0">지급 대기</Link><Link className="py-3" href="?paid=1">지급 이력</Link></div>

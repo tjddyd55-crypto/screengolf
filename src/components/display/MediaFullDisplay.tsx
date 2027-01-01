@@ -6,15 +6,27 @@ import type { DisplayMediaPayload } from "@/lib/display/types"
 
 type MediaFullDisplayProps = {
   media: DisplayMediaPayload
+  playback?: {
+    durationSec: number | null
+    advanceOnEnd: boolean
+    loop: boolean
+  }
   onFatalError?: () => void
+  onAdvance?: () => void
 }
 
-export default function MediaFullDisplay({ media, onFatalError }: MediaFullDisplayProps) {
+export default function MediaFullDisplay({
+  media,
+  playback,
+  onFatalError,
+  onAdvance,
+}: MediaFullDisplayProps) {
   const [failed, setFailed] = useState(false)
 
   if (failed || media.fileMissing) {
     return (
       <div
+        data-testid="media-fallback"
         style={{
           width: "100vw",
           height: "100vh",
@@ -45,18 +57,18 @@ export default function MediaFullDisplay({ media, onFatalError }: MediaFullDispl
         justifyContent: "center",
       }}
     >
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-        }}
-      >
+      <div style={{ width: "100%", height: "100%" }}>
         <DisplayMediaRenderer
           fileUrl={media.fileUrl}
           fileType={media.fileType}
           mimeType={media.mimeType}
           variant="full"
           title={media.title}
+          loop={playback?.loop ?? media.fileType !== "video"}
+          durationSec={playback?.durationSec ?? null}
+          onEnded={() => {
+            if (playback?.advanceOnEnd) onAdvance?.()
+          }}
           onLoadStateChange={(state) => {
             if (state === "error") {
               setFailed(true)

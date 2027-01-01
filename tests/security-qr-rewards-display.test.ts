@@ -175,7 +175,9 @@ describe("월간 실적과 상품", () => {
     const payout = await prisma.rewardPayout.findFirstOrThrow();
     expect((await cancelRewardPayout({ adminId: admin.id, payoutId: payout.id, reason: "오지급" })).ok).toBe(true);
     expect(await prisma.rewardPayoutHistory.count({ where: { payoutId: payout.id } })).toBe(2);
-    expect((await prisma.rewardAchievement.findUniqueOrThrow({ where: { id: achievement.id } })).status).toBe("CANCELLED");
+    expect((await prisma.rewardAchievement.findUniqueOrThrow({ where: { id: achievement.id } })).status).toBe("ACHIEVED");
+    expect((await payReward({ adminId: admin.id, achievementId: achievement.id, recipientName: "회장" })).ok).toBe(true);
+    expect(await prisma.rewardPayout.count({ where: { achievementId: achievement.id } })).toBe(2);
   });
 
   it("연말·연초와 탈퇴·이동 후에도 당시 동호회 실적을 보존한다", async () => {

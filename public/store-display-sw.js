@@ -28,7 +28,12 @@ self.addEventListener("fetch", (event) => {
   if (NEVER_CACHE.test(url.pathname)) return
   if (event.request.method !== "GET") return
 
-  if (isDisplayNavigation(event.request) || STATIC_PATH.test(url.pathname) || RANKING_API.test(url.pathname)) {
+  if (
+    isDisplayNavigation(event.request) ||
+    DISPLAY_PATH.test(url.pathname) ||
+    STATIC_PATH.test(url.pathname) ||
+    RANKING_API.test(url.pathname)
+  ) {
     event.respondWith(networkFirst(event.request))
   }
 })

@@ -69,6 +69,13 @@ function resolveFromSource(source: DisplaySource): DisplayStatePayload | null {
         mode: "media_full",
         scene,
         media: toPublicMedia(asset),
+        playback: scene
+          ? {
+              durationSec: getDisplaySceneById(scene.id)?.playback_duration_sec ?? null,
+              advanceOnEnd: Boolean(getDisplaySceneById(scene.id)?.advance_on_end),
+              loop: getDisplaySceneById(scene.id)?.video_loop !== false,
+            }
+          : { durationSec: null, advanceOnEnd: false, loop: true },
         broadcastStatus: "BROADCASTING",
         hasRenderableContent: true,
       }

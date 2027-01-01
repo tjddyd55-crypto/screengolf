@@ -42,11 +42,15 @@ export async function POST(request: Request) {
     return response
   } catch (error) {
     const code = error instanceof Error ? error.message : ""
-    const status =
-      code === "PAIRING_LOCKED" ? 429 : code === "PAIRING_USED" ? 409 : 401
+    if (code !== "PAIRING_LOCKED") {
+      return NextResponse.json({
+        success: true,
+        data: { status: "invalid", code },
+      })
+    }
     return NextResponse.json(
       { success: false, error: "등록 코드를 확인할 수 없습니다.", code },
-      { status },
+      { status: 429 },
     )
   }
 }

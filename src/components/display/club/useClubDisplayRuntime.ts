@@ -64,6 +64,8 @@ export function useClubDisplayRuntime(input: {
   const [pairingLabel, setPairingLabel] = useState<string | null>(null)
   const [pairingStatus, setPairingStatus] = useState("대기")
   const [pairingError, setPairingError] = useState<string | null>(null)
+  const pairingRetryAtRef = useRef(0)
+  const pairingInFlightRef = useRef(false)
   const pairingRef = useRef<{ deviceId: string; pairingCode: string } | null>(
     null,
   )
@@ -128,35 +130,25 @@ export function useClubDisplayRuntime(input: {
     playNextRef.current = playNext
   }, [playNext])
 
-  const loadQr = useCallback(async () => {
-    try {
-      const json = await readProxy<ClubQrPayload>("/api/club-display/qr", deviceId)
-      if (json.pairingRequired) {
-        setPairingRequired(true)
-        setQr(null)
-        setQrRefreshFailed(true)
-        return
-      }
-      if (json.data) {
-        setPairingRequired(false)
-        setQr(json.data)
-        setQrRefreshFailed(false)
-        setStale(Boolean(json.stale))
-        const nextSuccessAt = json.lastSuccessAt ?? new Date().toISOString()
-        lastSuccessAtRef.current = nextSuccessAt
-        setLastSuccessAt(nextSuccessAt)
-        return
-      }
-      setQrRefreshFailed(true)
-      setStale(true)
-    } catch {
-      setQrRefreshFailed(true)
-      setStale(true)
+  const ensureEnrolled = useCallback(async () => {
+    const res = await fetch("/api/club-display/session", {
+      cache: "no-store",
+      credentials: "include",
+    })
+    const json = (await res.json()) as { enrolled?: boolean }
+    if (json.enrolled) {
+      setPairingRequired(false)
+      return true
     }
-  }, [deviceId])
+    setPairingRequired(true)
+    setQr(null)
+    return false
+  }, [])
 
   const ensurePairing = useCallback(async () => {
-    if (pairingRef.current) return
+    if (pairingRef.current || pairingInFlightRef.current) return
+    if (Date.now() < pairingRetryAtRef.current) return
+    pairingInFlightRef.current = true
     const stored = window.sessionStorage.getItem("display-pairing")
     if (stored) {
       try {
@@ -193,6 +185,7 @@ export function useClubDisplayRuntime(input: {
         data?: { deviceId: string; pairingCode: string; label: string }
       }
       if (!res.ok || !json.data) {
+        pairingRetryAtRef.current = Date.now() + (res.status === 429 ? 30_000 : 8_000)
         const blocked =
           json.code === "PENDING_CAP" ||
           json.code === "RATE_LIMITED" ||
@@ -223,9 +216,43 @@ export function useClubDisplayRuntime(input: {
       setPairingStatus("관리자 승인 대기")
       setPairingError(null)
     } catch {
+      pairingRetryAtRef.current = Date.now() + 8_000
       setPairingError("등록 서버에 연결하지 못했습니다.")
+    } finally {
+      pairingInFlightRef.current = false
     }
   }, [input.unitCode])
+
+  const loadQr = useCallback(async () => {
+    try {
+      if (!(await ensureEnrolled())) {
+        await ensurePairing()
+        return
+      }
+      const json = await readProxy<ClubQrPayload>("/api/club-display/qr", deviceId)
+      if (json.pairingRequired) {
+        setPairingRequired(true)
+        setQr(null)
+        setQrRefreshFailed(true)
+        return
+      }
+      if (json.data) {
+        setPairingRequired(false)
+        setQr(json.data)
+        setQrRefreshFailed(false)
+        setStale(Boolean(json.stale))
+        const nextSuccessAt = json.lastSuccessAt ?? new Date().toISOString()
+        lastSuccessAtRef.current = nextSuccessAt
+        setLastSuccessAt(nextSuccessAt)
+        return
+      }
+      setQrRefreshFailed(true)
+      setStale(true)
+    } catch {
+      setQrRefreshFailed(true)
+      setStale(true)
+    }
+  }, [deviceId, ensureEnrolled, ensurePairing])
 
   const claimPairing = useCallback(async () => {
     const current = pairingRef.current
@@ -242,6 +269,13 @@ export function useClubDisplayRuntime(input: {
         data?: { status?: string }
         error?: string
       }
+      if (json.data?.status === "invalid") {
+        pairingRef.current = null
+        window.sessionStorage.removeItem("display-pairing")
+        setPairingCode(null)
+        pairingRetryAtRef.current = Date.now() + 8_000
+        return
+      }
       if (json.data?.status === "approved") {
         setPairingRequired(false)
         setPairingStatus("승인됨")
@@ -255,12 +289,12 @@ export function useClubDisplayRuntime(input: {
         window.sessionStorage.removeItem("display-pairing")
         setPairingCode(null)
         setPairingError(json.error ?? "등록 코드를 확인할 수 없습니다.")
-        await ensurePairing()
+        pairingRetryAtRef.current = Date.now() + 8_000
       }
     } catch {
       setPairingError("승인 상태를 확인하지 못했습니다.")
     }
-  }, [ensurePairing, loadQr])
+  }, [loadQr])
 
   const loadRanking = useCallback(async () => {
     try {
@@ -355,6 +389,7 @@ export function useClubDisplayRuntime(input: {
 
   const sendHeartbeat = useCallback(async () => {
     try {
+      if (!(await ensureEnrolled())) return
       const res = await fetch("/api/club-display/heartbeat", {
         method: "POST",
         credentials: "include",
@@ -382,7 +417,7 @@ export function useClubDisplayRuntime(input: {
     } catch {
       // 하트비트 실패는 다음 주기에 재시도한다.
     }
-  }, [deviceId, input.mode, input.unitCode])
+  }, [deviceId, ensureEnrolled, input.mode, input.unitCode])
 
   useEffect(() => {
     if (!input.enabled) return

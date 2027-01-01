@@ -83,6 +83,14 @@ export async function POST(request: Request) {
   let storedName: string | null = null
 
   try {
+    const contentLength = Number(request.headers.get("content-length") ?? "0")
+    if (Number.isFinite(contentLength) && contentLength > MAX_DISPLAY_VIDEO_SIZE + 1024 * 1024) {
+      return NextResponse.json(
+        { success: false, error: "동영상 크기는 200MB 이하여야 합니다." },
+        { status: 400 },
+      )
+    }
+
     const formData = await request.formData()
     const fileEntry = formData.get("file")
     const title = String(formData.get("title") ?? "").trim()

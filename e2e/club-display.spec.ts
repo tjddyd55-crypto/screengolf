@@ -169,6 +169,10 @@ test.describe("existing display URLs", () => {
     page,
     request,
   }) => {
+    const purged = await request.post("/api/admin/display-enrollments", {
+      data: { action: "purge_pending" },
+    })
+    expect(purged.ok()).toBeTruthy()
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto(DISPLAY_1)
     await expect(page.getByTestId("pairing-code")).toHaveText(/^[A-Z0-9]{8}$/, {

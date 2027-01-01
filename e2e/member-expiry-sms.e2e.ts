@@ -96,6 +96,9 @@ function seedHistoryRows() {
   fs.mkdirSync(dataDir, { recursive: true })
   const dbPath = path.join(dataDir, "store.db")
   const db = new Database(dbPath)
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('member_expiry_sms_logs','member_expiry_sms_sends')").all() as Array<{ name: string }>
+  if (tables.some((row) => row.name === "member_expiry_sms_logs")) db.exec("DELETE FROM member_expiry_sms_logs")
+  if (tables.some((row) => row.name === "member_expiry_sms_sends")) db.exec("DELETE FROM member_expiry_sms_sends")
   const insertSend = db.prepare(
     `INSERT INTO member_expiry_sms_sends (
        member_id, expiry_date, rule_id, status, phone, member_name, plan_name,

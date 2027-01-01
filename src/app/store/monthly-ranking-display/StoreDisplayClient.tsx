@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { readBoard, keepSameMonth, currentMonthEmptyMessage, type Board, type Feed } from "@/lib/sg-ranking/display-feed"
 import {
   nextRetryDelayMs,
@@ -165,12 +165,22 @@ export default function StoreDisplayClient({
   const [offline, setOffline] = useState(false)
   const [stateReady, setStateReady] = useState(false)
   const now = useCurrentTime()
+  const mediaAdvanceRef = useRef<string | null>(null)
 
   const fetchDisplayState = useCallback(async () => {
     try {
       const res = await fetch(stateApiPath, { cache: "no-store" })
       const json = (await res.json()) as DisplayStateResponse
       if (res.ok && json.success && json.mode) {
+        const sceneKey = json.mode === "media_full" && "scene" in json ? String(json.scene?.id ?? json.media?.fileUrl ?? "") : ""
+        if (mediaAdvanceRef.current && sceneKey && mediaAdvanceRef.current === sceneKey) {
+          setDisplayState({ success: true, mode: "ranking" })
+          writeCachedScene(unitCode, { mode: "ranking", broadcastStatus: "BROADCASTING", hasRenderableContent: true })
+          setOffline(false)
+          setStateReady(true)
+          return
+        }
+        if (!sceneKey || mediaAdvanceRef.current !== sceneKey) mediaAdvanceRef.current = null
         setDisplayState(json)
         writeCachedScene(unitCode, json)
         setOffline(false)
@@ -373,7 +383,13 @@ export default function StoreDisplayClient({
         <RegisterDisplayWorker />
         <MediaFullDisplay
           media={activeState.media}
+          playback={"playback" in activeState ? activeState.playback : undefined}
           onFatalError={() => setDisplayState({ success: true, mode: "ranking" })}
+          onAdvance={() => {
+            const sceneKey = activeState.mode === "media_full" ? String(activeState.scene?.id ?? activeState.media.fileUrl) : ""
+            mediaAdvanceRef.current = sceneKey
+            setDisplayState({ success: true, mode: "ranking" })
+          }}
         />
       </>
     )
@@ -385,7 +401,11 @@ export default function StoreDisplayClient({
     "right" in activeState
   ) {
     return (
-      <MediaSplitDisplay left={activeState.left} right={activeState.right} />
+      <MediaSplitDisplay
+        left={activeState.left}
+        right={activeState.right}
+        onFatalError={() => setDisplayState({ success: true, mode: "ranking" })}
+      />
     )
   }
 

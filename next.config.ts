@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "2mb",
     },
+    proxyClientMaxBodySize: "210mb",
   },
   turbopack: {
     rules: {

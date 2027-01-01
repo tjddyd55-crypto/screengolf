@@ -393,3 +393,22 @@ it("credits one personal reward for simultaneous general member check-ins with d
     await prisma.memberRewardRule.delete({ where: { id: rule.id } });
   }
 });
+
+it("does not grant a personal reward outside the configured event window", async () => {
+  const member = await user("01055556666", "Period");
+  await openQr();
+  const rule = await prisma.memberRewardRule.create({
+    data: {
+      name: "기간상품", quantity: 1, unit: "개", target: 1, monthly: false, recurring: false,
+      active: true, startsOn: "2099-01-01", endsOn: "2099-12-31",
+    },
+  });
+  try {
+    const result = await performCheckIn({ userId: member.id, qrToken: "qr-token" });
+    expect(result.ok).toBe(true);
+    expect(await prisma.memberGrant.count({ where: { userId: member.id, ruleId: rule.id } })).toBe(0);
+  } finally {
+    await prisma.memberGrant.deleteMany({ where: { ruleId: rule.id } });
+    await prisma.memberRewardRule.delete({ where: { id: rule.id } });
+  }
+});

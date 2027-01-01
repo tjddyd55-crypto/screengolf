@@ -61,6 +61,11 @@ export type DisplayStatePayload =
       mode: "media_full"
       scene?: DisplaySceneRef
       media: DisplayMediaPayload
+      playback?: {
+        durationSec: number | null
+        advanceOnEnd: boolean
+        loop: boolean
+      }
     } & BroadcastMeta)
   | ({
       mode: "media_split"

@@ -51,6 +51,11 @@ function resolveScenePayload(sceneId: number): DisplayStatePayload | null {
       mode: "media_full",
       scene: { id: scene.id, name: scene.name },
       media: toPublicMedia(asset),
+      playback: {
+        durationSec: scene.playback_duration_sec,
+        advanceOnEnd: scene.advance_on_end,
+        loop: scene.video_loop,
+      },
       broadcastStatus: "BROADCASTING",
       hasRenderableContent: true,
     }

@@ -27,6 +27,9 @@ export type DisplayScene = {
   is_active: boolean
   created_at: string
   updated_at: string
+  playback_duration_sec: number | null
+  advance_on_end: boolean
+  video_loop: boolean
 }
 
 type SceneRow = {
@@ -42,12 +45,18 @@ type SceneRow = {
   is_active: number
   created_at: string
   updated_at: string
+  playback_duration_sec?: number | null
+  advance_on_end?: number | null
+  video_loop?: number | null
 }
 
 function mapScene(row: SceneRow): DisplayScene {
   return {
     ...row,
     is_active: row.is_active === 1,
+    playback_duration_sec: row.playback_duration_sec ?? null,
+    advance_on_end: row.advance_on_end === 1,
+    video_loop: row.video_loop !== 0,
   }
 }
 
@@ -149,7 +158,8 @@ export function validateSceneConfig(input: {
 }
 
 const SCENE_SELECT = `SELECT id, display_unit_id, name, mode, notice_id, media_full_file_id,
-       media_left_file_id, media_right_file_id, sort_order, is_active, created_at, updated_at
+       media_left_file_id, media_right_file_id, sort_order, is_active, created_at, updated_at,
+       playback_duration_sec, advance_on_end, video_loop
        FROM display_scenes`
 
 export function getDisplaySceneById(id: number): DisplayScene | null {
@@ -205,6 +215,9 @@ export function createDisplayScene(input: {
   media_right_file_id?: number | null
   sort_order?: number
   is_active?: boolean
+  playback_duration_sec?: number | null
+  advance_on_end?: boolean
+  video_loop?: boolean
 }): DisplayScene {
   validateSceneConfig(input)
 
@@ -222,8 +235,9 @@ export function createDisplayScene(input: {
     .prepare(
       `INSERT INTO display_scenes (
         display_unit_id, name, mode, notice_id, media_full_file_id,
-        media_left_file_id, media_right_file_id, sort_order, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        media_left_file_id, media_right_file_id, sort_order, is_active,
+        playback_duration_sec, advance_on_end, video_loop
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       unitId,
@@ -235,6 +249,9 @@ export function createDisplayScene(input: {
       input.media_right_file_id ?? null,
       input.sort_order ?? maxSort.max_order + 1,
       (input.is_active ?? true) ? 1 : 0,
+      input.playback_duration_sec ?? null,
+      input.advance_on_end ? 1 : 0,
+      input.video_loop === false ? 0 : 1,
     )
 
   const scene = getDisplaySceneById(Number(result.lastInsertRowid))
@@ -253,6 +270,9 @@ export function updateDisplayScene(
     media_right_file_id: number | null
     sort_order: number
     is_active: boolean
+    playback_duration_sec: number | null
+    advance_on_end: boolean
+    video_loop: boolean
   }>,
 ): DisplayScene | null {
   const current = getDisplaySceneById(id)
@@ -284,7 +304,8 @@ export function updateDisplayScene(
         `UPDATE display_scenes
          SET name = ?, mode = ?, notice_id = ?, media_full_file_id = ?,
              media_left_file_id = ?, media_right_file_id = ?, sort_order = ?,
-             is_active = ?, updated_at = datetime('now')
+             is_active = ?, playback_duration_sec = ?, advance_on_end = ?,
+             video_loop = ?, updated_at = datetime('now')
          WHERE id = ?`,
       )
       .run(
@@ -296,6 +317,11 @@ export function updateDisplayScene(
         next.media_right_file_id,
         input.sort_order ?? current.sort_order,
         (input.is_active ?? current.is_active) ? 1 : 0,
+        input.playback_duration_sec !== undefined
+          ? input.playback_duration_sec
+          : current.playback_duration_sec,
+        (input.advance_on_end ?? current.advance_on_end) ? 1 : 0,
+        (input.video_loop ?? current.video_loop) ? 1 : 0,
         id,
       )
 

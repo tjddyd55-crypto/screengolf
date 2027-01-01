@@ -19,6 +19,7 @@ export default defineConfig({
     env: {
       ...process.env,
       DATA_DIR: process.env.E2E_DATA_DIR ?? "./data/e2e-expiry-sms",
+      STORE_DB_PATH: `${process.env.E2E_DATA_DIR ?? "./data/e2e-expiry-sms"}/store.db`,
       STORE_SMS_ENABLED: "false",
       STORE_SMS_DRY_RUN: "true",
       ENABLE_STORE_DISPATCH: "0",

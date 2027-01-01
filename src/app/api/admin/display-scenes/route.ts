@@ -35,6 +35,9 @@ export async function POST(request: Request) {
       media_right_file_id?: number | null
       sort_order?: number
       is_active?: boolean
+      playback_duration_sec?: number | null
+      advance_on_end?: boolean
+      video_loop?: boolean
     }
 
     const name = body.name?.trim()
@@ -61,6 +64,9 @@ export async function POST(request: Request) {
       media_right_file_id: body.media_right_file_id ?? null,
       sort_order: body.sort_order,
       is_active: body.is_active ?? true,
+      playback_duration_sec: body.playback_duration_sec ?? null,
+      advance_on_end: body.advance_on_end ?? false,
+      video_loop: body.video_loop ?? true,
     })
 
     return NextResponse.json({ success: true, data: scene }, { status: 201 })

@@ -9,7 +9,17 @@ type DisplayMediaRendererProps = {
   variant: "full" | "split"
   title?: string
   adminMode?: boolean
+  loop?: boolean
+  durationSec?: number | null
+  onEnded?: () => void
   onLoadStateChange?: (state: "loading" | "loaded" | "error") => void
+}
+
+function releaseVideo(video: HTMLVideoElement | null) {
+  if (!video) return
+  video.pause()
+  video.removeAttribute("src")
+  video.load()
 }
 
 export default function DisplayMediaRenderer({
@@ -19,19 +29,16 @@ export default function DisplayMediaRenderer({
   variant,
   title,
   adminMode = false,
+  loop = true,
+  durationSec = null,
+  onEnded,
   onLoadStateChange,
 }: DisplayMediaRendererProps) {
   const [loadError, setLoadError] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
 
   useEffect(() => {
-    return () => {
-      const video = videoRef.current
-      if (!video) return
-      video.pause()
-      video.removeAttribute("src")
-      video.load()
-    }
+    return () => releaseVideo(videoRef.current)
   }, [fileUrl])
 
   useEffect(() => {
@@ -39,6 +46,12 @@ export default function DisplayMediaRenderer({
     setLoadError(false)
     onLoadStateChange?.("loading")
   }, [fileUrl, fileType, mimeType, onLoadStateChange])
+
+  useEffect(() => {
+    if (!durationSec || durationSec <= 0) return
+    const id = window.setTimeout(() => onEnded?.(), durationSec * 1000)
+    return () => window.clearTimeout(id)
+  }, [durationSec, fileUrl, onEnded])
 
   function markError() {
     setLoadError(true)
@@ -69,16 +82,11 @@ export default function DisplayMediaRenderer({
       >
         <span>
           {adminMode
-            ? "이미지를 불러오지 못했습니다. 파일 URL 또는 저장 상태를 확인하세요."
+            ? "파일을 불러오지 못했습니다. 파일 URL 또는 저장 상태를 확인하세요."
             : "파일을 표시할 수 없습니다"}
         </span>
         {adminMode && fileUrl ? (
-          <a
-            href={fileUrl}
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: "#38bdf8", fontSize: 12 }}
-          >
+          <a href={fileUrl} target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontSize: 12 }}>
             파일 URL 확인
           </a>
         ) : null}
@@ -90,6 +98,7 @@ export default function DisplayMediaRenderer({
     return (
       <video
         key={fileUrl}
+        data-testid="display-video"
         ref={(node) => {
           videoRef.current = node
           if (node) node.muted = true
@@ -97,7 +106,7 @@ export default function DisplayMediaRenderer({
         src={fileUrl}
         muted
         autoPlay
-        loop
+        loop={loop}
         playsInline
         controls={adminMode}
         style={{
@@ -109,6 +118,9 @@ export default function DisplayMediaRenderer({
         }}
         onLoadedData={markLoaded}
         onError={markError}
+        onEnded={() => {
+          if (!loop) onEnded?.()
+        }}
       />
     )
   }
@@ -146,12 +158,7 @@ export default function DisplayMediaRenderer({
             <div>PDF</div>
             <div style={{ fontSize: 14 }}>{title || "PDF 파일"}</div>
             {adminMode ? (
-              <a
-                href={fileUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: "#38bdf8", fontSize: 13 }}
-              >
+              <a href={fileUrl} target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontSize: 13 }}>
                 새 창에서 보기
               </a>
             ) : (

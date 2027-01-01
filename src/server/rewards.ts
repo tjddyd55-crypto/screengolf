@@ -242,7 +242,14 @@ export async function cancelRewardPayout(input: { adminId: string; payoutId: str
       data: { cancelledAt: new Date(), cancelReason: input.reason.trim().slice(0, 300) },
     });
     await tx.rewardPayoutHistory.create({ data: { payoutId: payout.id, action: "CANCELLED", adminId: admin.id, detail: { reason: input.reason.trim() } } });
-    await tx.rewardAchievement.update({ where: { id: payout.achievementId }, data: { status: "CANCELLED" } });
+    const achievement = await tx.rewardAchievement.findUniqueOrThrow({
+      where: { id: payout.achievementId },
+      include: { event: true },
+    });
+    await tx.rewardAchievement.update({
+      where: { id: payout.achievementId },
+      data: { status: achievement.event.confirmMode === "MONTH_CLOSE" ? "PENDING_PAYOUT" : "ACHIEVED" },
+    });
     return ok(true);
   });
 }

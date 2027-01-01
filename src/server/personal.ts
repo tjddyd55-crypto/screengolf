@@ -13,6 +13,8 @@ export async function adjustPersonal(tx:Prisma.TransactionClient,userId:string,d
     }
     const rules=await tx.memberRewardRule.findMany({where:{active:true,monthly:period!=="all"}})
     for(const rule of rules){
+      if(rule.startsOn && date<rule.startsOn)continue
+      if(rule.endsOn && date>rule.endsOn)continue
       if(!milestone(count,rule.target,rule.recurring).due)continue
       const key={ruleId:rule.id,userId,period,milestone:count}
       await tx.memberGrant.upsert({where:{ruleId_userId_period_milestone:key},create:key,update:{cancelled:false}})

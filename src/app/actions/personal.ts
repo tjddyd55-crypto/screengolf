@@ -36,7 +36,9 @@ export async function personalAction(_:ActionState,d:FormData):Promise<ActionSta
   const changed=await prisma.$transaction(async tx=>{
     let key=id
     if(mode==="new"){
-      const row=await tx.memberRewardRule.create({data:{name,unit,target,quantity,monthly:d.has("monthly"),recurring:d.has("recurring"),active:false}})
+      const startsOn=String(d.get("startsOn")??"").trim()||null
+      const endsOn=String(d.get("endsOn")??"").trim()||null
+      const row=await tx.memberRewardRule.create({data:{name,unit,target,quantity,monthly:d.has("monthly"),recurring:d.has("recurring"),startsOn,endsOn,active:false}})
       key=row.id
     }else if(mode==="pause"||mode==="resume"){
       await tx.memberRewardRule.update({where:{id},data:{active:mode==="resume"}})

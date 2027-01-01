@@ -9,7 +9,6 @@ import {
   applyDisplayScene,
   createDisplayScene,
   listDisplayScenes,
-  type DisplayScene,
 } from "@/lib/db/display-scenes"
 import { getDisplayUnitById, listDisplayUnits } from "@/lib/db/display-units"
 import { getDb } from "@/lib/db/sqlite"
@@ -131,7 +130,7 @@ export function isMigratableDirectSettings(settings: DisplaySettings): boolean {
 export function findSceneMatchingDirectSettings(
   unitId: number,
   settings: DisplaySettings,
-): DisplayScene | null {
+): ReturnType<typeof listDisplayScenes>[number] | null {
   const scenes = listDisplayScenes(unitId).filter((scene) => scene.is_active)
   const match = scenes.find(
     (scene) =>

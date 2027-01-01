@@ -714,6 +714,8 @@ model MemberRewardRule {
   target Int
   monthly Boolean
   recurring Boolean
+  startsOn String?
+  endsOn String?
   active Boolean @default(false)
   createdAt DateTime @default(now())
   grants MemberGrant[]

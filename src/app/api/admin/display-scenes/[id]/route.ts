@@ -43,6 +43,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       media_right_file_id?: number | null
       sort_order?: number
       is_active?: boolean
+      playback_duration_sec?: number | null
+      advance_on_end?: boolean
+      video_loop?: boolean
     }
 
     if (body.mode && !isDisplayMode(body.mode)) {
@@ -61,6 +64,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       media_right_file_id: body.media_right_file_id,
       sort_order: body.sort_order,
       is_active: body.is_active,
+      playback_duration_sec: body.playback_duration_sec,
+      advance_on_end: body.advance_on_end,
+      video_loop: body.video_loop,
     })
 
     if (!scene) {

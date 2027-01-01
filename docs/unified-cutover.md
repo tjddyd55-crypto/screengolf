@@ -21,7 +21,33 @@
 
 ## PR #4와 PR #5 통합 순서
 
-실제 병합은 하지 않았다. `git merge-tree`로 `feat/unified-store`와 `fix/rollback-admin-auth`를 비교하면 `.env.example`, 관리자 로그인, 관리자 레이아웃 등에서 충돌 가능성이 있다. PR #5는 기존 전광판 관리자 비밀번호 로그인을 되돌리는 롤백 기준이다.
+실제 병합은 하지 않았다. `git merge-tree $(git merge-base feat/unified-store origin/fix/rollback-admin-auth) feat/unified-store origin/fix/rollback-admin-auth` 기준 충돌·교차 변경 파일은 아래와 같다. PR #5는 기존 전광판 관리자 비밀번호 로그인을 되돌리는 롤백 기준이며 이 작업에서 수정하지 않았다.
+
+양쪽이 같이 바꾼 파일:
+- `.env.example`
+- `e2e/club-display.spec.ts`
+- `e2e/member-expiry-sms.e2e.ts`
+- `e2e/playwright.expiry-sms.config.ts`
+- `playwright.config.ts`
+
+PR #4에서 옮기거나 지웠고 PR #5가 기존 경로를 유지·수정한 파일:
+- `app/admin/(manage)/AdminHeader.tsx` → 현재 `src/app/admin/(manage)/AdminHeader.tsx`
+- `app/admin/admin.module.css`
+- `app/admin/login/page.tsx`
+- `app/api/admin/auth/login/route.ts`
+- `app/api/admin/auth/logout/route.ts`
+- `lib/admin/auth.ts`
+- `lib/admin/constants-auth.ts`
+- `lib/admin/require-admin.ts`
+- `lib/admin/session-token.ts`
+- `middleware.ts`
+
+PR #5에만 추가된 파일:
+- `app/admin/login/AdminLoginForm.tsx`
+- `e2e/admin-auth.spec.ts`
+- `e2e/helpers/admin-login.ts`
+- `lib/admin/__tests__/admin-auth.test.ts`
+- `lib/admin/access.ts`
 
 안전한 순서:
 
