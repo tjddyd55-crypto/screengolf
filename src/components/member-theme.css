@@ -1,0 +1,10 @@
+.member-app {
+ --color-pine:#007855; --color-line:#dfe9e5; --color-muted:#526762; --color-sand:#eaf2ee;
+ color:#172c2a; background:#f6f9f8; min-height:100dvh; overflow-wrap:anywhere;
+}
+.member-app :is(section.bg-white,.ui-card) {border:1px solid #dfe9e5;border-radius:19px;box-shadow:0 3px 8px #193c2c04}
+.member-app progress {display:block;height:10px;border:0;border-radius:10px;background:#eaf0ee;overflow:hidden;accent-color:#009c70}
+.member-app progress::-webkit-progress-bar {background:#eaf0ee}
+.member-app progress::-webkit-progress-value {background:#009c70;border-radius:10px}
+.member-app progress::-moz-progress-bar {background:#009c70}
+.member-app .club-hero {background:linear-gradient(125deg,#094538,#00785b);color:white;border-radius:20px;padding:20px}

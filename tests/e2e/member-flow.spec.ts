@@ -180,7 +180,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await expect(page.getByTestId("dashboard-apply")).toBeVisible();
   await expect(page.getByTestId("application-status")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "초대", exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("tab-apply")).toContainText("동호회 신청");
+  await expect(page.getByRole("navigation", { name:"회원 메뉴" }).getByRole("link",{name:"동호회",exact:true})).toHaveAttribute("href","/clubs/current");
   await page.goto("/leader");
   await expect(page).toHaveURL(/\/(dashboard|clubs\/current)/);
   await expect(page.getByRole("link", { name: "초대" })).toHaveCount(0);
@@ -199,7 +199,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await login(page, "01011110002");
   await expect(page.getByRole("heading", { name: "이서연" })).toBeVisible();
   await expect(page.getByTestId("dashboard-apply")).toBeVisible();
-  await expect(page.getByTestId("tab-apply")).toContainText("동호회 신청");
+  await expect(page.getByRole("navigation", { name:"회원 메뉴" }).getByRole("link",{name:"동호회",exact:true})).toHaveAttribute("href","/clubs/current");
   await page.goto("/");
   await expect(page.getByTestId("home-login")).toContainText("내 화면");
   await expect(page.getByTestId("home-join")).toHaveAttribute("href", "/clubs/current");
