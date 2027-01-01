@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
+import { loginAdminPage, loginAdminRequest } from "./helpers/admin-login"
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts"
 const DISPLAY_1 = "/store/monthly-ranking-display"
@@ -23,6 +24,7 @@ async function createScene(
   name: string,
   mode: string,
 ) {
+  await loginAdminRequest(request)
   const res = await request.post(`/api/admin/display-units/${unitCode}/scenes`, {
     data: { name, mode },
   })
@@ -92,10 +94,7 @@ test.describe("existing display URLs", () => {
     page,
     request,
   }) => {
-    const login = await request.post("/api/admin/auth/login", {
-      data: { password: "e2e-admin-password" },
-    })
-    expect(login.ok()).toBeTruthy()
+    await loginAdminRequest(request)
     const purged = await request.post("/api/admin/display-enrollments", {
       data: { action: "purge_pending" },
     })
@@ -117,9 +116,8 @@ test.describe("existing display URLs", () => {
     await expect(page.getByText("--------")).toHaveCount(0)
     await saveShot(page, "pairing-cap-blocked-1920x1080.png")
 
+    await loginAdminPage(page)
     await page.goto("/admin/display-devices")
-    await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
-    await page.getByRole("button", { name: "확인" }).click()
     await expect(page.getByRole("button", { name: "대기 요청 모두 삭제" })).toBeVisible({
       timeout: 20_000,
     })
@@ -140,14 +138,12 @@ test.describe("existing display URLs", () => {
   }) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto(DISPLAY_1)
-    await expect(page.getByTestId("pairing-code")).toBeVisible({ timeout: 20_000 })
-    const pairingCode = (await page.getByTestId("pairing-code").innerText()).trim()
-    expect(pairingCode).toMatch(/^[A-Z0-9]{8}$/)
-
-    const login = await request.post("/api/admin/auth/login", {
-      data: { password: "e2e-admin-password" },
+    await expect(page.getByTestId("pairing-code")).toHaveText(/^[A-Z0-9]{8}$/, {
+      timeout: 20_000,
     })
-    expect(login.ok()).toBeTruthy()
+    const pairingCode = (await page.getByTestId("pairing-code").innerText()).trim()
+
+    await loginAdminRequest(request)
 
     const list = await request.get("/api/admin/display-enrollments")
     const listJson = (await list.json()) as {
@@ -163,9 +159,8 @@ test.describe("existing display URLs", () => {
     )
     expect(blindApprove.status()).toBe(400)
 
+    await loginAdminPage(page)
     await page.goto("/admin/display-devices")
-    await page.getByLabel("관리자 비밀번호").fill("e2e-admin-password")
-    await page.getByRole("button", { name: "확인" }).click()
     await expect(page.getByText("QR 기기 등록")).toBeVisible({ timeout: 20_000 })
     await expect(page.getByLabel("입구 PC 등록 코드")).toBeVisible()
     await expect(page.getByText("대기").first()).toBeVisible()
@@ -292,6 +287,7 @@ test.describe("existing display URLs", () => {
     page,
     request,
   }) => {
+    await loginAdminRequest(request)
     const rankingList = await request.get(
       "/api/admin/display-units/display-2/scenes",
     )

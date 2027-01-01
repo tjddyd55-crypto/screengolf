@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type APIRequestContext } from "@playwright/test"
 import Database from "better-sqlite3"
 import fs from "node:fs"
 import path from "node:path"
+import { loginAdminPage, loginAdminRequest } from "./helpers/admin-login"
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts/expiry-sms"
 
@@ -22,11 +23,9 @@ function kstDatePlusDays(days: number): string {
   return new Date(utc).toISOString().slice(0, 10)
 }
 
-async function seed(request: {
-  post: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
-  put: (url: string, options?: { data?: unknown }) => Promise<{ ok: () => boolean }>
-}) {
-  const plans = await fetch("http://127.0.0.1:3010/api/admin/plan-types?activeOnly=true")
+async function seed(request: APIRequestContext) {
+  await loginAdminRequest(request)
+  const plans = await request.get("/api/admin/plan-types?activeOnly=true")
   const planJson = (await plans.json()) as { data: Array<{ id: number; code: string }> }
   const morning = planJson.data.find((plan) => plan.code === "morning_flat")
   const night = planJson.data.find((plan) => plan.code === "night_flat")
@@ -201,6 +200,7 @@ function seedHistoryRows() {
 test("admin expiry sms screens render and stay usable", async ({ page, request }) => {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true })
   await seed(request)
+  await loginAdminPage(page)
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/admin/members", { waitUntil: "domcontentloaded" })
@@ -313,6 +313,7 @@ test("existing display pages still render", async ({ page }) => {
   await expect(page.locator("body")).toBeVisible()
   await page.goto("/store/monthly-ranking-display-2")
   await expect(page.locator("body")).toBeVisible()
+  await loginAdminPage(page)
   await page.goto("/admin/sms")
   await expect(page.getByRole("heading", { name: "문자 발송" })).toBeVisible()
   await page.goto("/admin/sms/compose")

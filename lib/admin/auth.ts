@@ -7,7 +7,10 @@ import {
 } from "@/lib/admin/session-token"
 
 export { ADMIN_COOKIE_NAME } from "@/lib/admin/constants-auth"
-export { verifyAdminPassword } from "@/lib/admin/session-token"
+export {
+  isAdminAuthConfigured,
+  verifyAdminPassword,
+} from "@/lib/admin/session-token"
 
 export async function issueAdminSession(): Promise<string> {
   return createSessionToken()
@@ -23,9 +26,16 @@ export async function isAdminAuthenticated(): Promise<boolean> {
 export function getSessionCookieOptions() {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: true,
     sameSite: "lax" as const,
     path: "/",
     maxAge: getSessionMaxAgeSec(),
+  }
+}
+
+export function getClearedSessionCookieOptions() {
+  return {
+    ...getSessionCookieOptions(),
+    maxAge: 0,
   }
 }

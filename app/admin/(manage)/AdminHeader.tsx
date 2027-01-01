@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import styles from "../admin.module.css"
 
 const NAV_ITEMS: Array<{ href: string; label: string }> = [
@@ -56,8 +56,15 @@ function isNavActive(pathname: string, href: string): boolean {
 
 export default function AdminHeader() {
   const pathname = usePathname() ?? "/admin"
+  const router = useRouter()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const pageTitle = resolvePageTitle(pathname)
+
+  async function logout() {
+    await fetch("/api/admin/auth/logout", { method: "POST" })
+    router.replace("/admin/login")
+    router.refresh()
+  }
 
   useEffect(() => {
     setDrawerOpen(false)
@@ -82,6 +89,13 @@ export default function AdminHeader() {
             </Link>
           </h1>
           <div className={styles.adminHeaderActions}>
+            <button
+              type="button"
+              className={styles.btnLink}
+              onClick={() => void logout()}
+            >
+              로그아웃
+            </button>
             <details className={styles.headerMenu}>
               <summary className={styles.btnLink}>전광판 보기</summary>
               <div className={styles.headerMenuPanel}>
@@ -158,6 +172,16 @@ export default function AdminHeader() {
             </Link>
           ))}
           <div className={styles.drawerDivider} />
+          <button
+            type="button"
+            className={`${styles.drawerLink} ${styles.drawerLinkButton}`}
+            onClick={() => {
+              setDrawerOpen(false)
+              void logout()
+            }}
+          >
+            로그아웃
+          </button>
           <Link
             href="/store/monthly-ranking-display"
             target="_blank"
