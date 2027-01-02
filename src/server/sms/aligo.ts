@@ -1,19 +1,27 @@
 import { isTestSmsMode } from "@/lib/env";
+import { resolveMessageType } from "@/lib/store-sms/store-sms-message";
+import { resolveAligoCredentials, type AligoCredentials } from "@/server/sms/credentials";
+import {
+  AUTH_SMS_ERROR,
+  isTimeoutError,
+  mapAligoResult,
+  userMessageForAuthSms,
+} from "@/server/sms/errors";
+import { readGatewayConfig, resolveAuthSmsTransport } from "@/server/sms/flags";
 
 export const SMS_PUBLIC_DELAY_MESSAGE = "일시적으로 인증이 지연되고 있습니다. 잠시 후 다시 시도해주세요.";
-const ALIGO_SEND_URL = "https://apis.aligo.in/send/";
-const RETRY_DELAY_MS = 400;
-
-export type AligoCredentials = { userId: string; apiKey: string; sender: string; ready: boolean };
+export const ALIGO_SEND_URL = "https://apis.aligo.in/send/";
+export const ALIGO_REMAIN_URL = "https://apis.aligo.in/remain/";
 
 type EnvLike = Record<string, string | undefined>;
+type FetchLike = typeof fetch;
 
-export function resolveAligoCredentials(env: EnvLike = process.env): AligoCredentials {
-  const userId = String(env.ALIGO_USER_ID ?? "").trim();
-  const apiKey = String(env.ALIGO_API_KEY ?? "").trim();
-  const sender = String(env.ALIGO_SENDER ?? "").replace(/\D/g, "");
-  return { userId, apiKey, sender, ready: Boolean(userId && apiKey && sender) };
-}
+export type SmsDispatchResult =
+  | { ok: true; provider: string; providerMessageId: string; testMode: boolean }
+  | { ok: false; message: string; errorCode: string };
+
+export { resolveAligoCredentials };
+export type { AligoCredentials };
 
 export function isAligoTestModeOn(env: EnvLike = process.env): boolean {
   const raw = String(env.ALIGO_TEST_MODE ?? "Y").trim();
@@ -28,32 +36,31 @@ export function smsSendTimeoutMs(env: EnvLike = process.env): number {
 }
 
 export function authSmsProvider(env: EnvLike = process.env): string {
-  const raw = String(env.AUTH_SMS_PROVIDER ?? "").trim().toLowerCase();
-  return raw || "aligo";
+  return resolveAuthSmsTransport(env);
 }
 
 export function verificationMessage(code: string): string {
-  return `[인증번호] ${code} (3분 이내 입력해주세요)`;
+  return `[일산 가자 24시 스크린 골프]\n인증번호는 [${code}]입니다.\n3분 이내에 입력해주세요.`;
 }
 
-export type SmsDispatchResult =
-  | { ok: true; provider: string; providerMessageId: string; testMode: boolean }
-  | { ok: false; message: string; errorCode?: string };
-
-type FetchLike = typeof fetch;
-
-export function evaluateAligoAcceptance(body: unknown): { accepted: boolean; providerMessageId?: string; errorCode?: string; errorMessage?: string } {
+export function evaluateAligoAcceptance(body: unknown): {
+  accepted: boolean;
+  providerMessageId?: string;
+  errorCode?: string;
+  errorMessage?: string;
+} {
   const root = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
   const resultCode = Number(root.result_code);
   const successCount = Number(root.success_cnt ?? 0);
   const providerMessageId = String(root.msg_id ?? "").trim();
+  const message = String(root.message ?? "").trim();
   if (Number.isFinite(resultCode) && resultCode > 0 && successCount > 0 && providerMessageId) {
     return { accepted: true, providerMessageId };
   }
   return {
     accepted: false,
-    errorCode: String(root.result_code ?? ""),
-    errorMessage: String(root.message ?? "").trim() || "aligo_reject",
+    errorCode: mapAligoResult(Number.isFinite(resultCode) ? resultCode : null, message),
+    errorMessage: message || "aligo_reject",
   };
 }
 
@@ -62,38 +69,130 @@ function maskPhone(phone: string): string {
   return digits.length < 4 ? "***" : `***${digits.slice(-4)}`;
 }
 
-async function postAligo(input: { phone: string; message: string; fetchImpl: FetchLike; env: EnvLike }): Promise<SmsDispatchResult> {
+function fail(errorCode: string): SmsDispatchResult {
+  return { ok: false, message: userMessageForAuthSms(errorCode), errorCode };
+}
+
+function logFailure(errorCode: string, phone: string, extra?: Record<string, string>): void {
+  console.error("[sms]", errorCode, { to: maskPhone(phone), ...extra });
+}
+
+async function postForm(url: string, body: string, fetchImpl: FetchLike, timeoutMs: number): Promise<unknown> {
+  const response = await fetchImpl(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  return response.json().catch(() => ({}));
+}
+
+async function sendDirectAligo(input: {
+  phone: string;
+  message: string;
+  fetchImpl: FetchLike;
+  env: EnvLike;
+}): Promise<SmsDispatchResult> {
   const credentials = resolveAligoCredentials(input.env);
-  if (!credentials.ready) {
-    console.error("[sms] aligo_credentials_missing");
-    return { ok: false, message: SMS_PUBLIC_DELAY_MESSAGE, errorCode: "aligo_unconfigured" };
+  if (!credentials.userIdConfigured || !credentials.apiKeyConfigured) {
+    logFailure(AUTH_SMS_ERROR.credentialsMissing, input.phone);
+    return fail(AUTH_SMS_ERROR.credentialsMissing);
   }
+  if (!credentials.senderConfigured) {
+    logFailure(AUTH_SMS_ERROR.senderMissing, input.phone);
+    return fail(AUTH_SMS_ERROR.senderMissing);
+  }
+
   const params = new URLSearchParams();
   params.set("key", credentials.apiKey);
   params.set("user_id", credentials.userId);
   params.set("sender", credentials.sender);
   params.set("receiver", input.phone);
   params.set("msg", input.message);
+  params.set("msg_type", resolveMessageType(input.message));
   params.set("testmode_yn", isAligoTestModeOn(input.env) ? "Y" : "N");
-  const response = await input.fetchImpl(ALIGO_SEND_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-    body: params.toString(),
-    signal: AbortSignal.timeout(smsSendTimeoutMs(input.env)),
-  });
-  const data = await response.json().catch(() => ({}));
+  if (resolveMessageType(input.message) === "LMS") {
+    params.set("title", "인증번호");
+  }
+
+  const data = await postForm(ALIGO_SEND_URL, params.toString(), input.fetchImpl, smsSendTimeoutMs(input.env));
   const evaluation = evaluateAligoAcceptance(data);
   if (!evaluation.accepted || !evaluation.providerMessageId) {
-    console.error("[sms] aligo_reject", { to: maskPhone(input.phone), resultCode: evaluation.errorCode });
-    return { ok: false, message: SMS_PUBLIC_DELAY_MESSAGE, errorCode: evaluation.errorCode };
+    const errorCode = evaluation.errorCode ?? AUTH_SMS_ERROR.sendFailed;
+    logFailure(errorCode, input.phone, { resultCode: String((data as { result_code?: unknown }).result_code ?? "") });
+    return fail(errorCode);
   }
-  return { ok: true, provider: "aligo", providerMessageId: evaluation.providerMessageId, testMode: isAligoTestModeOn(input.env) };
+  const testMode = isAligoTestModeOn(input.env);
+  console.info("[sms]", testMode ? AUTH_SMS_ERROR.testMode : "send_ok", { provider: "aligo", testMode });
+  return { ok: true, provider: "aligo", providerMessageId: evaluation.providerMessageId, testMode };
+}
+
+async function sendViaExplicitGateway(input: {
+  phone: string;
+  message: string;
+  fetchImpl: FetchLike;
+  env: EnvLike;
+}): Promise<SmsDispatchResult> {
+  const credentials = resolveAligoCredentials(input.env);
+  const gateway = readGatewayConfig(input.env);
+  if (!credentials.ready) {
+    logFailure(AUTH_SMS_ERROR.credentialsMissing, input.phone);
+    return fail(AUTH_SMS_ERROR.credentialsMissing);
+  }
+  if (!gateway.ready) {
+    logFailure(AUTH_SMS_ERROR.gatewayUnreachable, input.phone);
+    return fail(AUTH_SMS_ERROR.gatewayUnreachable);
+  }
+
+  const payload = {
+    provider: "aligo",
+    user_id: credentials.userId,
+    api_key: credentials.apiKey,
+    sender: credentials.sender,
+    receiver: input.phone,
+    message: input.message,
+    message_type: resolveMessageType(input.message),
+    scheduled_at: null,
+    testmode_yn: isAligoTestModeOn(input.env) ? "Y" : "N",
+    request_id: "auth-sms",
+  };
+
+  const response = await input.fetchImpl(`${gateway.url}/send`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${gateway.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(smsSendTimeoutMs(input.env)),
+  });
+  if (response.status === 401) {
+    logFailure(AUTH_SMS_ERROR.gatewayAuthFailed, input.phone);
+    return fail(AUTH_SMS_ERROR.gatewayAuthFailed);
+  }
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || body.success !== true) {
+    const mapped = mapAligoResult(Number(body?.result_code ?? body?.errorCode), String(body?.errorMessage ?? body?.message ?? ""));
+    logFailure(mapped, input.phone);
+    return fail(mapped);
+  }
+  const messageId = String(body.providerMessageId ?? body.provider_message_id ?? "").trim();
+  if (!messageId) return fail(AUTH_SMS_ERROR.sendFailed);
+  const testMode = isAligoTestModeOn(input.env) || body.testMode === true || body.test_mode === true;
+  return { ok: true, provider: "gateway", providerMessageId: messageId, testMode };
+}
+
+function classifyThrown(error: unknown, transport: string): string {
+  if (isTimeoutError(error)) return AUTH_SMS_ERROR.sendTimeout;
+  if (transport === "gateway") return AUTH_SMS_ERROR.gatewayUnreachable;
+  return AUTH_SMS_ERROR.networkError;
 }
 
 export async function dispatchAuthSms(input: {
   phone: string;
   code: string;
   purpose: string;
+  message?: string;
   fetchImpl?: FetchLike;
   env?: EnvLike;
 }): Promise<SmsDispatchResult> {
@@ -101,25 +200,21 @@ export async function dispatchAuthSms(input: {
   if (isTestSmsMode(env)) {
     return { ok: true, provider: "local-test", providerMessageId: "local-test", testMode: true };
   }
-  if (authSmsProvider(env) !== "aligo") {
-    console.error("[sms] unsupported_provider", authSmsProvider(env));
-    return { ok: false, message: SMS_PUBLIC_DELAY_MESSAGE, errorCode: "unsupported_provider" };
+  const transport = resolveAuthSmsTransport(env);
+  if (transport === "unsupported") {
+    logFailure(AUTH_SMS_ERROR.unsupportedProvider, input.phone);
+    return fail(AUTH_SMS_ERROR.unsupportedProvider);
   }
   const fetchImpl = input.fetchImpl ?? fetch;
-  const message = verificationMessage(input.code);
+  const message = input.message ?? verificationMessage(input.code);
   try {
-    const first = await postAligo({ phone: input.phone, message, fetchImpl, env });
-    if (first.ok) return first;
+    if (transport === "gateway") {
+      return await sendViaExplicitGateway({ phone: input.phone, message, fetchImpl, env });
+    }
+    return await sendDirectAligo({ phone: input.phone, message, fetchImpl, env });
   } catch (error) {
-    console.error("[sms] aligo_network", error instanceof Error ? error.message : "error");
-  }
-  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-  try {
-    return await postAligo({ phone: input.phone, message, fetchImpl, env });
-  } catch (error) {
-    console.error("[sms] aligo_network_retry", error instanceof Error ? error.message : "error");
-    return { ok: false, message: SMS_PUBLIC_DELAY_MESSAGE, errorCode: "aligo_network" };
+    const errorCode = classifyThrown(error, transport);
+    logFailure(errorCode, input.phone);
+    return fail(errorCode);
   }
 }
-
-export { ALIGO_SEND_URL };

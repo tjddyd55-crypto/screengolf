@@ -179,6 +179,7 @@ model PhoneVerification {
   invalidatedAt     DateTime?
   deliveryStatus    SmsDeliveryStatus @default(PENDING)
   providerMessageId String?
+  failureCode       String?
   requestIp         String?
   createdAt         DateTime          @default(now())
   userId            String?

@@ -5,7 +5,9 @@ import { hashCode, hashesEqual, sixDigitCode } from "@/lib/crypto";
 import { normalizeKrMobile, validateKrMobileDigits } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { fail, ok, type Result } from "@/lib/result";
-import { dispatchAuthSms, SMS_PUBLIC_DELAY_MESSAGE } from "@/server/sms/aligo";
+import { dispatchAuthSms } from "@/server/sms/aligo";
+import { AUTH_SMS_ERROR, userMessageForAuthSms } from "@/server/sms/errors";
+import { isAuthSmsPurposeEnabled } from "@/server/sms/flags";
 
 const GAP_MS = 60_000;
 const HOUR_MS = 60 * 60_000;
@@ -27,43 +29,68 @@ export async function requestVerificationCode(input: {
   const phone = normalizeKrMobile(input.phone);
   const phoneError = validateKrMobileDigits(phone);
   if (phoneError) return fail("INVALID_PHONE", phoneError);
+  if (!isAuthSmsPurposeEnabled(input.purpose)) {
+    return fail(AUTH_SMS_ERROR.featureDisabled, userMessageForAuthSms(AUTH_SMS_ERROR.featureDisabled));
+  }
 
-  const ipLimit = await assertIpLimit(input.ip);
-  if (!ipLimit.ok) return ipLimit;
-  const sendLimit = await assertSendLimits(phone);
-  if (!sendLimit.ok) return sendLimit;
+  const reserved = await reserveVerification(phone, input.purpose, input.ip);
+  if (!reserved.ok) return reserved;
 
-  await prisma.phoneVerification.updateMany({
-    where: { phone, purpose: input.purpose, consumedAt: null, invalidatedAt: null },
-    data: { invalidatedAt: new Date() },
-  });
-
-  const code = isTestSmsMode() ? (fixedTestCode() ?? sixDigitCode()) : sixDigitCode();
-  const row = await prisma.phoneVerification.create({
-    data: {
-      phone,
-      purpose: input.purpose,
-      codeHash: hashCode(code),
-      expiresAt: new Date(Date.now() + CODE_TTL_MS),
-      requestIp: input.ip,
-      deliveryStatus: "PENDING",
-    },
-  });
-
-  const sent = await dispatchAuthSms({ phone, code, purpose: input.purpose });
+  const sent = await dispatchAuthSms({ phone, code: reserved.data.code, purpose: input.purpose });
   if (!sent.ok) {
-    await prisma.phoneVerification.update({
-      where: { id: row.id },
-      data: { deliveryStatus: "FAILED", invalidatedAt: new Date() },
-    });
-    return fail("SMS_DELAY", sent.message || SMS_PUBLIC_DELAY_MESSAGE);
+    await markDeliveryFailed(reserved.data.id, sent.errorCode);
+    return fail(sent.errorCode, sent.message);
+  }
+  if (sent.testMode && !isTestSmsMode()) {
+    await markDeliveryFailed(reserved.data.id, AUTH_SMS_ERROR.testMode);
+    console.error("[sms]", AUTH_SMS_ERROR.testMode, { purpose: input.purpose });
+    return fail(AUTH_SMS_ERROR.testMode, userMessageForAuthSms(AUTH_SMS_ERROR.testMode));
   }
 
   await prisma.phoneVerification.update({
-    where: { id: row.id },
-    data: { deliveryStatus: "SENT", providerMessageId: sent.providerMessageId },
+    where: { id: reserved.data.id },
+    data: { deliveryStatus: "SENT", providerMessageId: sent.providerMessageId, failureCode: null },
   });
-  return ok({ phone, debugCode: isTestSmsMode() ? code : undefined });
+  return ok({ phone, debugCode: isTestSmsMode() ? reserved.data.code : undefined });
+}
+
+async function reserveVerification(
+  phone: string,
+  purpose: SmsPurpose,
+  ip: string,
+): Promise<Result<{ id: string; code: string }>> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${purpose}:${phone}`}))`;
+    const ipLimit = await assertIpLimit(ip);
+    if (!ipLimit.ok) return ipLimit;
+    const sendLimit = await assertSendLimits(phone);
+    if (!sendLimit.ok) return sendLimit;
+
+    await tx.phoneVerification.updateMany({
+      where: { phone, purpose, consumedAt: null, invalidatedAt: null },
+      data: { invalidatedAt: new Date() },
+    });
+
+    const code = isTestSmsMode() ? (fixedTestCode() ?? sixDigitCode()) : sixDigitCode();
+    const row = await tx.phoneVerification.create({
+      data: {
+        phone,
+        purpose,
+        codeHash: hashCode(code),
+        expiresAt: new Date(Date.now() + CODE_TTL_MS),
+        requestIp: ip,
+        deliveryStatus: "PENDING",
+      },
+    });
+    return ok({ id: row.id, code });
+  });
+}
+
+async function markDeliveryFailed(id: string, errorCode: string): Promise<void> {
+  await prisma.phoneVerification.update({
+    where: { id },
+    data: { deliveryStatus: "FAILED", invalidatedAt: new Date(), failureCode: errorCode },
+  });
 }
 
 export async function verifyPhoneCode(input: {

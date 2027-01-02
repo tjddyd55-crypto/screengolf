@@ -31,9 +31,10 @@ describe("알리고 요청 판정", () => {
 
   it("발신번호는 숫자만 남기고 테스트 모드는 기본 Y다", () => {
     expect(resolveAligoCredentials({ ALIGO_USER_ID: "user", ALIGO_API_KEY: "key", ALIGO_SENDER: "02-1234-5678" }).sender).toBe("0212345678");
+    expect(resolveAligoCredentials({ STORE_SMS_ALIGO_USER_ID: "store", STORE_SMS_ALIGO_API_KEY: "key", STORE_SMS_SENDER: "0212345678" }).ready).toBe(true);
     expect(isAligoTestModeOn({})).toBe(true);
     expect(isAligoTestModeOn({ ALIGO_TEST_MODE: "N" })).toBe(false);
-    expect(verificationMessage("135790")).toContain("135790");
+    expect(verificationMessage("135790")).toBe("[일산 가자 24시 스크린 골프]\n인증번호는 [135790]입니다.\n3분 이내에 입력해주세요.");
   });
 });
 

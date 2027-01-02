@@ -29,7 +29,8 @@ export async function proxy(request: NextRequest) {
       const admin = await adminFromToken(request.cookies.get(ADMIN_COOKIE)?.value);
       if (!admin) return NextResponse.json({success:false,error:"로그인이 필요합니다."}, {status:401});
       const clubApi = /^\/api\/admin\/(clubs|performance\.csv|stats\.csv)\/?$/.test(pathname);
-      if (!clubApi && !canManageStore(admin.id)) return NextResponse.json({success:false,error:"매장 권한이 필요합니다."}, {status:403});
+      const authSmsApi = pathname.startsWith("/api/admin/auth-sms");
+      if (!clubApi && !authSmsApi && !canManageStore(admin.id)) return NextResponse.json({success:false,error:"매장 권한이 필요합니다."}, {status:403});
     }
     if (isAdminPath(pathname) && !isAdminPublic(pathname)) {
       const admin = await adminFromToken(request.cookies.get(ADMIN_COOKIE)?.value);

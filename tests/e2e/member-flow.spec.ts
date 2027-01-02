@@ -176,7 +176,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await expect(page.getByTestId("apply-done")).toContainText("동호회 신청이 접수되었습니다.");
   await expect(page.getByTestId("apply-done")).toContainText("관리자 확인 후 등록이 진행됩니다.");
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "테스트회원" })).toBeVisible();
+  await expect(page.getByTestId("dashboard-status")).toContainText("테스트회원 님");
   await expect(page.getByTestId("dashboard-apply")).toBeVisible();
   await expect(page.getByTestId("application-status")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "초대", exact: true })).toHaveCount(0);
@@ -192,12 +192,12 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await noHorizontalOverflow(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "테스트회원" })).toBeVisible();
+  await expect(page.getByTestId("dashboard-status")).toContainText("테스트회원 님");
 
   await page.goto("/mypage");
   await page.getByRole("button", { name: "로그아웃" }).click();
   await login(page, "01011110002");
-  await expect(page.getByRole("heading", { name: "이서연" })).toBeVisible();
+  await expect(page.getByTestId("dashboard-status")).toContainText("이서연 님");
   await expect(page.getByTestId("dashboard-apply")).toBeVisible();
   await expect(page.getByRole("navigation", { name:"회원 메뉴" }).getByRole("link",{name:"동호회",exact:true})).toHaveAttribute("href","/clubs/current");
   await page.goto("/");
@@ -226,7 +226,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   const deniedCsv = await page.request.get("/api/admin/stats.csv");
   expect(deniedCsv.status()).toBe(401);
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "이서연" })).toBeVisible();
+  await expect(page.getByTestId("dashboard-status")).toContainText("이서연 님");
   await shot(page, "dashboard-pc");
   await page.getByRole("link", { name: "동호회", exact: true }).click();
   await expect(page.getByTestId("member-list")).toBeVisible();
@@ -361,7 +361,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await page.getByRole("button", { name: "로그아웃" }).click();
   await page.goto("/admin");
   await page.goto("/admin/clubs");
-  await expect(page.getByRole("heading", { name: "동호회 관리" })).toBeVisible();
+  await expect(page.locator("h1", { hasText: "동호회 관리" })).toBeVisible();
   await shot(page, "admin-clubs-pc");
   await page.goto(`/admin/app-members?q=${encodeURIComponent("남도윤")}`);
   await shot(page, "admin-members-pc");
@@ -441,7 +441,7 @@ test("가입, 체크인, 혜택, 관리 화면이 모바일과 PC에서 동작�
   await page.goto("/dashboard");
   await page.goto("/login");
   await login(page, "01011110002");
-  await expect(page.getByRole("heading", { name: "이서연" })).toBeVisible();
+  await expect(page.getByTestId("dashboard-status")).toContainText("이서연 님");
   await noHorizontalOverflow(page);
   await shot(page, "dashboard-android");
   await page.goto(`/checkin?t=${QR_TOKEN}`);
