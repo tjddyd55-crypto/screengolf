@@ -5,6 +5,29 @@ import { acceptInvitation, findInvitation, invitationState } from "@/server/club
 import { memberContext } from "@/server/member-context";
 import { redirect } from "next/navigation";
 
+import type { Metadata } from "next";
+import { cache } from "react";
+import { STORE_NAME } from "@/lib/brand";
+
+const getInvite = cache(findInvitation);
+
+type InviteProps = {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ clubId?: string; error?: string }>;
+};
+
+export async function generateMetadata({ params, searchParams }: InviteProps): Promise<Metadata> {
+  const { token } = await params;
+  const invitation = await getInvite(token, (await searchParams).clubId);
+  const robots = { index: false, follow: false };
+  if (!invitation || invitation.club.status !== "ACTIVE" || invitationState(invitation) !== "active") {
+    return { robots };
+  }
+  const title = `${invitation.club.name} 동호회 초대`;
+  const description = `${STORE_NAME}에서 동호회에 가입하고 함께 체크인하세요.`;
+  return { title, description, robots, openGraph: { title, description, siteName: STORE_NAME, type: "website" } };
+}
+
 async function acceptAction(formData: FormData) {
   "use server";
   const context = await memberContext();
@@ -21,13 +44,10 @@ async function acceptAction(formData: FormData) {
 export default async function InvitePage({
   params,
   searchParams,
-}: {
-  params: Promise<{ token: string }>;
-  searchParams: Promise<{ clubId?: string; error?: string }>;
-}) {
+}: InviteProps) {
   const { token } = await params;
   const query = await searchParams;
-  const invitation = await findInvitation(token, query.clubId);
+  const invitation = await getInvite(token, query.clubId);
   if (!invitation || invitation.club.status !== "ACTIVE" || invitationState(invitation) !== "active") {
     return (
       <InvalidLink
