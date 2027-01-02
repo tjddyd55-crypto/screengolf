@@ -2,21 +2,18 @@ import { saveSettingsAction } from "@/app/actions/admin";
 import { changeAdminPasswordAction } from "@/app/actions/rewards";
 import { ActionForm, Field, SubmitButton, controlClass } from "@/components/action-form";
 import { won } from "@/lib/utils";
-import { resolveAligoCredentials, isAligoTestModeOn } from "@/server/sms/aligo";
-import { isTestSmsMode } from "@/lib/env";
+import { AuthSmsStatusPanel } from "@/components/auth-sms-status-panel";
 import { getSettings } from "@/server/settings";
 import { requireAdmin } from "@/server/auth/require-admin";
 
 export default async function SettingsPage() {
   await requireAdmin();
   const settings = await getSettings();
-  const aligo = resolveAligoCredentials();
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">서비스 설정</h1>
+      <AuthSmsStatusPanel />
       <section className="rounded-3xl bg-white p-4 text-base leading-7">
-        <p>문자 발송 {aligo.ready ? "준비됨" : "아직 연결되지 않음"}</p>
-        <p>시험 발송 {isAligoTestModeOn() ? "켜짐" : "꺼짐"} · 화면 인증번호 {isTestSmsMode() ? "켜짐" : "꺼짐"}</p>
         <p>현재 10회 이용권 {won(settings.pass10Price)} · 심야 {settings.nightFlatHours} {won(settings.nightFlatPrice)}</p>
         <p>하루 혜택은 데이터 제약 때문에 최대 1개입니다. 프로그램을 끄면 0으로 저장됩니다.</p>
       </section>

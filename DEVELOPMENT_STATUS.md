@@ -2,6 +2,15 @@
 
 기준 시각의 코드와 이 환경에서 실행한 검증만 적습니다.
 
+## 회원가입 인증 문자 (2027-01-02, fix/signup-sms-aligo)
+
+- 운영 장애 원인은 회원 인증이 `ALIGO_USER_ID`/`ALIGO_API_KEY`/`ALIGO_SENDER`만 읽고, 운영에는 매장 문자용 `STORE_SMS_ALIGO_*`만 있어 `[sms] aligo_credentials_missing`가 난 것이다. 사용자 화면은 모든 실패를 인증 지연 문구로만 보여 줬다.
+- 회원 인증은 알리고 직접 발송이 기본이다. `ALIGO_*`가 비어 있으면 `STORE_SMS_ALIGO_USER_ID`, `STORE_SMS_ALIGO_API_KEY`, `STORE_SMS_SENDER`를 사용한다. 보험CRM EC2 게이트웨이는 `AUTH_SMS_PROVIDER`를 명시한 경우에만 선택한다.
+- 회원 인증 발송은 `STORE_SMS_ENABLED`, `STORE_SMS_DRY_RUN`, `ENABLE_STORE_DISPATCH`에 종속되지 않는다. 회원가입과 로그인 인증은 `SIGNUP_SMS_ENABLED`, `LOGIN_SMS_ENABLED`로 따로 끈다.
+- `ALIGO_TEST_MODE` 기본값 Y는 알리고 테스트 모드이며 실제 문자가 나가지 않는다. 테스트 모드 응답은 발송 성공으로 처리하지 않고 인증번호 입력 화면으로 넘기지 않는다. 관리자 설정 화면에 테스트 모드 경고를 표시한다.
+- 인증 문구는 `[일산 가자 24시 스크린 골프]` / `인증번호는 [난수]입니다.` / `3분 이내에 입력해주세요.` 이다. 유효 3분, 재발송 60초, 이전 번호 무효, 번호·IP 제한, 실패 잠금은 유지한다.
+- 실행 PASS: 단위 223, 회원 통합 113, 회원 Playwright 13/13, 만기 문자 Playwright 2/2, `tsc --noEmit`, lint 0, `npm run build`. 실제 알리고 호출과 실제 휴대폰 수신은 하지 않았다. 운영 환경변수 변경과 배포도 하지 않았다.
+
 ## 통합 안정화 (2027-01-01, feat/unified-store)
 
 - 월말 확정은 한국시간 말일 23:50 시작 수집을 기준으로 유지한다. 수집 시작, 실제 완료, 확정 기준 시각을 따로 저장하고 `/admin/ranking-history`에서 보여 준다. 과거 기록의 완료 시각은 만들지 않고 미기록으로 둔다. `updated_at`이 없는 기존 SQLite에도 열을 추가한다.

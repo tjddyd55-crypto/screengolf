@@ -223,7 +223,7 @@ test("admin expiry sms screens render and stay usable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/admin/members", { waitUntil: "domcontentloaded" })
   await expect(page.getByRole("heading", { name: "정액회원" })).toBeVisible()
-  await expect(page.getByRole("link", { name: "만기 자동문자 설정" })).toBeVisible()
+  await expect(page.getByRole("main").getByRole("link", { name: "만기 자동문자 설정" })).toBeVisible()
   await expect(page.getByRole("columnheader", { name: "자동문자" })).toBeVisible()
   await page.screenshot({
     path: path.join(ARTIFACT_DIR, "members-pc-1440.png"),
